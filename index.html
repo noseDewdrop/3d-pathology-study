@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>三维病理重建 · 双轨盲法评估系统</title>
 <style>
   :root {
@@ -55,7 +55,15 @@
     margin-top:20px; background:var(--surface); border:1px solid var(--hairline); border-radius:14px;
     padding:16px 20px; font-size:13px; color:var(--ink2); line-height:1.6;
   }
-  @media(max-width:780px) { .grid { grid-template-columns:1fr; } }
+  @media(max-width:780px) {
+    .grid { grid-template-columns:1fr; }
+    .nav-inner { padding:0 16px; }
+    .nav-inner > span { display:none; }
+    .hero { padding:28px 0 24px; }
+    .wrap { padding:0 16px; }
+    .main { padding:20px 0 40px; }
+    .card { padding:20px 18px; }
+  }
 </style>
 </head>
 <body>
@@ -102,7 +110,7 @@
         <a class="btn b-pub" href="./public.html">进入大众视觉版 →<span class="en" style="color:rgba(255,255,255,.84);">Enter General Observer Edition</span></a>
       </div>
     </div>
-    <div class="tip"><strong>填写建议 / Recommendation：</strong>建议使用电脑或平板横屏在 Chrome / Edge / Safari 浏览器中打开以获得最佳视网膜级清晰度；中途刷新不会丢失进度，全部完成后按页面提示一键提交或导出 <code>.json</code> 结果发给研究团队即可。</div>
+    <div class="tip"><strong>填写与交互提示 / Quick Tips：</strong>支持<strong>电脑、平板与手机</strong>直接打开；进入评估后内置 10 秒新手引导（支持点击虚线框放大、上下滑动 XZ 扫层、3D 拖拽旋转与左右拖动对比幕布 ◀▶）。中途刷新不会丢失进度，全部完成后按页面提示一键导出/复制结果发给研究团队即可。</div>
   </div>
 </main>
 </body>

@@ -1192,12 +1192,190 @@ window.LaPriCore = (function () {
     }
   }
 
+  // ==================== Minimalist Apple Spotlight Guided Tour ====================
+  let _tourState = null;
+  function _ensureTourDOM() {
+    if (document.getElementById("lapriTourCard")) return;
+    const st = document.createElement("style");
+    st.textContent = `
+      .lt-ring{position:fixed;z-index:520;border-radius:14px;pointer-events:none;
+        box-shadow:0 0 0 3px #0071E3,0 0 0 8px rgba(0,113,227,0.22),0 0 0 9999px rgba(12,13,18,0.48);
+        transition:all .26s cubic-bezier(0.25,0.1,0.25,1);display:none;}
+      .lt-ring.open{display:block;}
+      .lt-click-trap{position:fixed;inset:0;z-index:519;background:transparent;display:none;}
+      .lt-click-trap.open{display:block;}
+      .lt-card{position:fixed;z-index:525;width:min(352px,calc(100vw - 28px));
+        background:rgba(255,255,255,0.96);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+        color:#1D1D1F;border-radius:18px;border:1px solid rgba(0,0,0,0.10);
+        box-shadow:0 18px 48px rgba(0,0,0,0.24);padding:16px 18px 15px;display:none;
+        font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;}
+      .lt-card.open{display:block;animation:ltPop .2s ease-out;}
+      @keyframes ltPop{from{opacity:0;transform:translateY(6px) scale(0.98);}to{opacity:1;transform:none;}}
+      .lt-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+      .lt-step-pill{font-size:11px;font-weight:700;color:#0071E3;background:rgba(0,113,227,0.10);padding:2.5px 9px;border-radius:999px;}
+      .lt-skip{appearance:none;border:0;background:transparent;color:#86868B;font-size:12px;font-weight:500;cursor:pointer;padding:2px 4px;}
+      .lt-skip:hover{color:#1D1D1F;}
+      .lt-title{font-size:15px;font-weight:700;letter-spacing:-0.015em;line-height:1.35;margin-bottom:5px;}
+      .lt-body{font-size:12.8px;color:#515154;line-height:1.58;}
+      .lt-body .en{display:block;font-size:11px;color:#86868B;margin-top:4px;line-height:1.4;}
+      .lt-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:10px;border-top:1px solid rgba(0,0,0,0.07);}
+      .lt-dots{display:flex;gap:5px;align-items:center;}
+      .lt-dot{width:6px;height:6px;border-radius:999px;background:#D1D1D6;transition:all .18s;}
+      .lt-dot.on{width:16px;background:#0071E3;}
+      .lt-btns{display:flex;gap:7px;}
+      .lt-btn{appearance:none;border:1px solid rgba(0,0,0,0.12);background:#fff;color:#1D1D1F;
+        padding:6px 12px;border-radius:10px;font-size:12.5px;font-weight:600;cursor:pointer;}
+      .lt-btn:hover{background:#F5F5F7;}
+      .lt-btn.pri{background:#0071E3;border-color:#0071E3;color:#fff;}
+      .lt-btn.pri:hover{background:#0077ED;}
+    `;
+    document.head.appendChild(st);
+    const trap = document.createElement("div"); trap.id = "lapriTourTrap"; trap.className = "lt-click-trap";
+    const ring = document.createElement("div"); ring.id = "lapriTourRing"; ring.className = "lt-ring";
+    const card = document.createElement("div"); card.id = "lapriTourCard"; card.className = "lt-card";
+    card.innerHTML = `
+      <div class="lt-top"><span class="lt-step-pill" id="ltPill"></span><button type="button" class="lt-skip" id="ltSkip">跳过教程 Skip</button></div>
+      <div class="lt-title" id="ltTitle"></div>
+      <div class="lt-body" id="ltBody"></div>
+      <div class="lt-foot">
+        <div class="lt-dots" id="ltDots"></div>
+        <div class="lt-btns">
+          <button type="button" class="lt-btn" id="ltPrev">上一步</button>
+          <button type="button" class="lt-btn pri" id="ltNext">下一步 →</button>
+        </div>
+      </div>`;
+    document.body.append(trap, ring, card);
+    document.getElementById("ltSkip").addEventListener("click", () => closeTour(true));
+    document.getElementById("ltPrev").addEventListener("click", () => stepTour(-1));
+    document.getElementById("ltNext").addEventListener("click", () => stepTour(1));
+    trap.addEventListener("click", () => stepTour(1));
+    window.addEventListener("resize", () => { if (_tourState) positionTour(); });
+    window.addEventListener("scroll", () => { if (_tourState) positionTour(); }, { passive: true });
+    document.addEventListener("keydown", e => {
+      if (!_tourState) return;
+      if (e.key === "Escape") closeTour(true);
+      else if (e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); stepTour(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); stepTour(-1); }
+    });
+  }
+
+  function closeTour(markDone = true) {
+    if (_tourState && markDone && _tourState.storageKey) {
+      try { localStorage.setItem(_tourState.storageKey, "1"); } catch (_) {}
+    }
+    _tourState = null;
+    ["lapriTourRing", "lapriTourCard", "lapriTourTrap"].forEach(id => {
+      const el = document.getElementById(id); if (el) el.classList.remove("open");
+    });
+  }
+
+  function positionTour() {
+    if (!_tourState) return;
+    const step = _tourState.steps[_tourState.idx];
+    const target = typeof step.target === "string" ? document.querySelector(step.target) : step.target;
+    const ring = document.getElementById("lapriTourRing");
+    const card = document.getElementById("lapriTourCard");
+    if (!target || !target.offsetParent) {
+      ring.style.left = "50%"; ring.style.top = "50%"; ring.style.width = "0px"; ring.style.height = "0px";
+      card.style.left = `${Math.max(14, (window.innerWidth - card.offsetWidth) / 2)}px`;
+      card.style.top = `${Math.max(70, (window.innerHeight - card.offsetHeight) / 2)}px`;
+      return;
+    }
+    const r = target.getBoundingClientRect();
+    const pad = 6;
+    const rx = Math.max(4, r.left - pad), ry = Math.max(4, r.top - pad);
+    const rw = Math.min(window.innerWidth - rx - 4, r.width + pad * 2);
+    const rh = Math.min(window.innerHeight - ry - 4, r.height + pad * 2);
+    ring.style.left = `${rx}px`; ring.style.top = `${ry}px`;
+    ring.style.width = `${Math.max(24, rw)}px`; ring.style.height = `${Math.max(24, rh)}px`;
+
+    const cw = card.offsetWidth || 340, ch = card.offsetHeight || 170;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let left, top;
+    if (vw < 640) {
+      // Mobile portrait: cleanly center horizontally and place below or above target (never clip!)
+      left = Math.max(12, (vw - cw) * 0.5);
+      if (vh - (ry + rh) >= ch + 18) top = ry + rh + 12;
+      else if (ry >= ch + 68) top = ry - ch - 12;
+      else top = Math.max(60, vh - ch - 14);
+    } else if (vw - (rx + rw) >= cw + 24) {
+      left = rx + rw + 16;
+      top = Math.max(66, Math.min(vh - ch - 14, ry + Math.min(24, rh * 0.2)));
+    } else if (vh - (ry + rh) >= ch + 22) {
+      left = Math.max(14, Math.min(vw - cw - 14, rx + (rw - cw) * 0.5));
+      top = ry + rh + 14;
+    } else if (ry >= ch + 74) {
+      left = Math.max(14, Math.min(vw - cw - 14, rx + (rw - cw) * 0.5));
+      top = ry - ch - 14;
+    } else if (rx >= cw + 24) {
+      left = rx - cw - 16;
+      top = Math.max(66, Math.min(vh - ch - 14, ry));
+    } else {
+      left = Math.max(14, (vw - cw) / 2);
+      top = Math.max(66, vh - ch - 18);
+    }
+    card.style.left = `${Math.round(left)}px`;
+    card.style.top = `${Math.round(top)}px`;
+  }
+
+  function renderTourStep() {
+    if (!_tourState) return;
+    const { steps, idx } = _tourState;
+    const step = steps[idx];
+    const target = typeof step.target === "string" ? document.querySelector(step.target) : step.target;
+    if (target && target.scrollIntoView) {
+      const r = target.getBoundingClientRect();
+      if (r.top < 64 || r.bottom > window.innerHeight - 24) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+    document.getElementById("ltPill").textContent = `新手引导 · ${idx + 1} / ${steps.length}`;
+    document.getElementById("ltTitle").textContent = step.title;
+    const bodyEl = document.getElementById("ltBody");
+    bodyEl.textContent = "";
+    bodyEl.appendChild(document.createTextNode(step.body));
+    if (step.en) {
+      const sp = document.createElement("span"); sp.className = "en"; sp.textContent = step.en;
+      bodyEl.appendChild(sp);
+    }
+    const dots = document.getElementById("ltDots"); dots.innerHTML = "";
+    steps.forEach((_, i) => {
+      const d = document.createElement("span"); d.className = "lt-dot" + (i === idx ? " on" : "");
+      dots.appendChild(d);
+    });
+    const prevBtn = document.getElementById("ltPrev");
+    prevBtn.style.display = idx === 0 ? "none" : "inline-flex";
+    document.getElementById("ltNext").textContent = idx === steps.length - 1 ? "开始评估 ✓" : "下一步 →";
+    ["lapriTourTrap", "lapriTourRing", "lapriTourCard"].forEach(id => document.getElementById(id).classList.add("open"));
+    requestAnimationFrame(() => { positionTour(); setTimeout(positionTour, 260); });
+  }
+
+  function stepTour(delta) {
+    if (!_tourState) return;
+    const nxt = _tourState.idx + delta;
+    if (nxt < 0) return;
+    if (nxt >= _tourState.steps.length) { closeTour(true); return; }
+    _tourState.idx = nxt;
+    renderTourStep();
+  }
+
+  function startTour(steps, storageKey = null, force = false) {
+    if (!steps || !steps.length) return;
+    if (!force && storageKey) {
+      try { if (localStorage.getItem(storageKey) === "1") return; } catch (_) {}
+    }
+    _ensureTourDOM();
+    _tourState = { steps, idx: 0, storageKey };
+    renderTourStep();
+  }
+
   return {
     API_BASE, COHORT_META, QUAL_PALETTE, sanitizeId, getUnobservedZs, getObservedZs,
     hashStr, mulberry32, shuffleSeeded,
     loadStaticManifest, buildStaticSchedule, fetchStaticVolume, ensureFullVolume, onVolumeUpgraded, preloadStaticVolume,
     fetchVolumeFromServer, hasCached, resolveVolume, synthesizeDemoVolume,
     canvasToVolumeXY, canvasToVolumeOrtho, canvasToVolumeXZ,
-    drawXY, drawOrtho, drawVolume3D, renderAxialRibbonSVG, downloadBlob, submitUnifiedResult
+    drawXY, drawOrtho, drawVolume3D, renderAxialRibbonSVG, downloadBlob, submitUnifiedResult,
+    startTour, closeTour
   };
 })();
