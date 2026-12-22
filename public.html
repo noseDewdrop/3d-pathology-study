@@ -314,7 +314,8 @@
     .p2-pref-btns { width: 100%; order: -1; }
   }
   @media (max-width: 540px) {
-    .nav-badge { display: none !important; }
+    .nav-badge, #stxt { display: none !important; }
+    .nav-brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
     .howto-grid { grid-template-columns: 1fr; gap: 10px; }
     .seg-btn span { display: none; }
     .g6 { grid-template-columns: repeat(3, 1fr); }

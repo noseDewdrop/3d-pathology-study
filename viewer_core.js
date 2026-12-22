@@ -1326,7 +1326,7 @@ window.LaPriCore = (function () {
     if (target && target.scrollIntoView) {
       const r = target.getBoundingClientRect();
       if (r.top < 64 || r.bottom > window.innerHeight - 24) {
-        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.scrollIntoView({ behavior: "instant", block: "center" });
       }
     }
     document.getElementById("ltPill").textContent = `新手引导 · ${idx + 1} / ${steps.length}`;
