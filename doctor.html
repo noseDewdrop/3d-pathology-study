@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>三维病理重建 · 临床医师可诊断性盲法评估</title>
+<style>
+  :root {
+    --bg: #F5F5F7;
+    --surface: #FFFFFF;
+    --surface-subtle: #FAFAFC;
+    --surface-tint: rgba(0, 113, 227, 0.06);
+    --ink: #1D1D1F;
+    --ink-secondary: #515154;
+    --ink-muted: #6E6E73;
+    --ink-tertiary: #86868B;
+    --hairline: rgba(0, 0, 0, 0.08);
+    --hairline-strong: rgba(0, 0, 0, 0.13);
+    --accent: #0071E3;
+    --accent-hover: #0077ED;
+    --accent-dark: #0058B0;
+    --green: #1D7F3C;
+    --green-soft: rgba(29, 127, 60, 0.09);
+    --amber: #C96A00;
+    --amber-soft: rgba(201, 106, 0, 0.09);
+    --rose: #D70015;
+    --rose-soft: rgba(215, 0, 21, 0.08);
+    --radius-xl: 22px;
+    --radius-lg: 18px;
+    --radius-md: 12px;
+    --radius-sm: 8px;
+    --radius-pill: 999px;
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.03), 0 10px 28px rgba(0,0,0,0.04);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 1.5; }
+  body { background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .num { font-variant-numeric: tabular-nums; }
+  .en { display: block; font-size: 10.5px; font-weight: 450; color: var(--ink-muted); line-height: 1.25; margin-top: 2px; }
+  .ei { font-size: 11px; font-weight: 450; color: var(--ink-muted); margin-left: 5px; }
+  .sel .en, .sel-ok .en, .sel-bad .en, .btn-pri .en { color: rgba(255,255,255,0.84); }
+
+  /* Apple Frosted Translucent Sticky Nav */
+  .top-nav {
+    position: sticky; top: 0; z-index: 100; height: 52px;
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .nav-inner { max-width: 1400px; margin: 0 auto; height: 100%; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .nav-brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 14.5px; letter-spacing: -0.015em; }
+  .nav-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .nav-badge { font-size: 11px; font-weight: 600; color: var(--green); background: var(--green-soft); padding: 3px 9px; border-radius: var(--radius-pill); }
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+  .pbar { width: 120px; height: 5px; background: rgba(0,0,0,0.08); border-radius: var(--radius-pill); overflow: hidden; }
+  .pfill { height: 100%; background: var(--green); width: 0%; transition: width .28s var(--ease); }
+  .pill { font-size: 11.5px; font-weight: 500; color: var(--ink-secondary); background: var(--surface-subtle); border: 1px solid var(--hairline-strong); padding: 3.5px 10px; border-radius: var(--radius-pill); white-space: nowrap; }
+  .pill.ok { background: var(--green-soft); border-color: rgba(29,127,60,0.22); color: var(--green); }
+  .pill.warn { background: var(--amber-soft); border-color: rgba(201,106,0,0.24); color: var(--amber); }
+
+  .page { display: none; }
+  .page.active { display: block; }
+  .wrap-setup { max-width: 1120px; margin: 28px auto 56px; padding: 0 24px; }
+  .wrap-work { max-width: 1400px; margin: 16px auto 40px; padding: 0 20px; }
+
+  /* Apple Elevated Surface Card */
+  .panel { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden; }
+  .panel-pad { padding: 26px 28px; }
+  .eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green); margin-bottom: 6px; }
+  h1 { font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; color: var(--ink); }
+  h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .lead { font-size: 13.5px; color: var(--ink-muted); margin-top: 6px; }
+
+  /* Buttons & Segmented Controls (exact Apple Showcase style) */
+  .btn {
+    appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 16px; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink); cursor: pointer;
+    transition: all 0.16s var(--ease); user-select: none;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-subtle); border-color: rgba(0,0,0,0.22); }
+  .btn:active:not(:disabled) { transform: scale(0.985); }
+  .btn:disabled { opacity: 0.38; cursor: not-allowed; }
+  .btn-pri { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn-pri:hover:not(:disabled) { background: #166a31; border-color: #166a31; }
+  .btn-blue { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-blue:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-sm { padding: 5.5px 11px; font-size: 12px; border-radius: 8px; }
+
+  .seg-wrap {
+    display: inline-flex; align-items: center; gap: 2px;
+    background: rgba(0, 0, 0, 0.055); padding: 3px; border-radius: 10px;
+  }
+  .seg-btn {
+    appearance: none; border: 0; background: transparent; color: var(--ink-secondary);
+    font-family: inherit; font-size: 12px; font-weight: 550; padding: 5.5px 12px; border-radius: 7.5px;
+    cursor: pointer; white-space: nowrap; transition: all 0.16s var(--ease);
+  }
+  .seg-btn:hover { color: var(--ink); }
+  .seg-btn.active { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: 0 1px 3px rgba(0,0,0,0.09); }
+
+  /* Form Inputs */
+  .fgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0 8px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
+  .field input, .field select {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--hairline-strong); border-radius: 10px;
+    font-family: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+    transition: border-color 0.16s, box-shadow 0.16s;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,113,227,0.14); }
+  .banner {
+    display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 11px 16px; border-radius: 12px; margin: 14px 0 0; font-size: 12.5px;
+  }
+  .banner.show { display: flex; }
+  .banner.ok { background: var(--green-soft); border: 1px solid rgba(29,127,60,0.22); color: #124d24; }
+  .banner.warn { background: var(--amber-soft); border: 1px solid rgba(201,106,0,0.24); color: #7c4100; }
+
+  /* Calibration Section (Apple Bento 3-Card) */
+  .cal-section { margin-top: 20px; }
+  .cal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 22px; border-bottom: 1px solid var(--hairline); background: var(--surface-subtle); }
+  .cal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 18px 22px 22px; position: relative; }
+  .cal-card { border: 1px solid var(--hairline-strong); border-radius: 16px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease); }
+  .cal-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0,0,0,0.08); }
+  .cal-head { padding: 10px 14px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--hairline); }
+  .cal-head.lo { background: var(--rose-soft); color: var(--rose); }
+  .cal-head.md { background: var(--amber-soft); color: var(--amber); }
+  .cal-head.hi { background: var(--green-soft); color: var(--green); }
+  .cal-stage { position: relative; aspect-ratio: 1 / 1; background: #08090C; cursor: zoom-in; overflow: hidden; }
+  .cal-stage canvas { width: 100%; height: 100%; display: block; }
+  .cal-xz-wrap { background: #08090C; border-top: 1px solid rgba(255,255,255,0.1); }
+  .cal-xz-wrap canvas { width: 100%; height: 74px; display: block; }
+  .cal-desc { padding: 11px 14px; font-size: 12px; color: var(--ink-secondary); line-height: 1.5; }
+  .cal-desc b { color: var(--ink); }
+
+  /* Part 1 Apple Split Workspace */
+  .split-p1 { display: grid; grid-template-columns: minmax(560px, 1.32fr) minmax(390px, 0.82fr); gap: 18px; align-items: start; }
+
+  /* Apple Microscopy Viewer Panel (matches LaPri_Comparison_Showcase.html!) */
+  .viewer-panel { position: relative; }
+  .loader {
+    position: absolute; inset: 0; background: rgba(255, 255, 255, 0.84); backdrop-filter: blur(8px);
+    display: none; place-items: center; z-index: 30; font-size: 13.5px; font-weight: 600; color: var(--ink); text-align: center; padding: 20px;
+  }
+  .loader.show { display: grid; }
+  .panel-header {
+    padding: 14px 20px; border-bottom: 1px solid var(--hairline); background: var(--surface);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .case-id-pill { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--green); background: var(--green-soft); padding: 4px 10px; border-radius: 8px; letter-spacing: 0.02em; }
+  .cohort-h { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
+  .cohort-sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 1px; }
+
+  /* Non-Input Axial Proof Ribbon (exact Showcase CSS) */
+  .qual-axial-ribbon {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 20px; background: var(--surface-subtle); border-bottom: 1px solid var(--hairline);
+  }
+  .qual-axial-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+  .qual-ruler-svg { display: block; height: 26px; width: 176px; flex-shrink: 0; }
+  .qual-axial-caption { font-size: 12px; color: var(--ink-secondary); }
+  .qual-axial-caption strong { color: var(--accent-dark); font-weight: 650; }
+  .z-pills { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .qz-pill {
+    appearance: none; border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink-secondary);
+    font-family: var(--font-mono); font-size: 11.2px; font-weight: 600; padding: 3.5px 9px; border-radius: var(--radius-pill); cursor: pointer;
+    transition: all 0.14s var(--ease);
+  }
+  .qz-pill:hover { border-color: var(--accent); color: var(--accent-dark); }
+  .qz-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Controls Bar (exact Showcase CSS) */
+  .qual-controls-bar {
+    display: flex; flex-direction: column; gap: 10px; padding: 12px 20px;
+    border-bottom: 1px solid var(--hairline); background: var(--surface);
+  }
+  .qual-ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .qual-channel-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .qch-pill {
+    appearance: none; border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink-secondary);
+    font-family: inherit; font-size: 11.8px; font-weight: 500; padding: 4.5px 11px; border-radius: var(--radius-pill);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s var(--ease);
+  }
+  .qch-pill:hover { border-color: var(--ink-tertiary); color: var(--ink); }
+  .qch-pill.active { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
+  .qch-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .qch-dot.tri { background: conic-gradient(#0DD1FF 0deg 120deg, #FF5C3D 120deg 240deg, #2EDB6B 240deg 360deg); }
+  .qch-dot.he { background: linear-gradient(135deg, #7c3aed 0%, #f472b6 100%); }
+  .qual-check-pill {
+    appearance: none; border: 1px solid var(--hairline-strong); background: var(--surface-subtle); color: var(--ink-secondary);
+    font-family: inherit; font-size: 11.5px; font-weight: 500; padding: 4.5px 10px; border-radius: var(--radius-pill);
+    cursor: pointer; transition: all 0.15s var(--ease);
+  }
+  .qual-check-pill.active { background: var(--surface-tint); border-color: rgba(0,113,227,0.36); color: var(--accent-dark); font-weight: 600; }
+
+  /* High-Res Microscopy Stage */
+  .stage-main { padding: 16px 20px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .xy-frame {
+    position: relative; width: min(530px, 100%); aspect-ratio: 1 / 1;
+    border-radius: 14px; overflow: hidden; background: #08090C;
+    border: 1px solid var(--hairline-strong); box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    cursor: zoom-in;
+  }
+  .xy-frame.mode-3d { cursor: grab; touch-action: none; }
+  .xy-frame.mode-3d:active { cursor: grabbing; }
+  .xy-frame canvas { width: 100%; height: 100%; display: block; }
+  .roi-hotspot {
+    position: absolute; border: 1.6px dashed rgba(255,255,255,0.92);
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.52); cursor: pointer;
+    transition: background 0.16s var(--ease), border-color 0.16s var(--ease);
+  }
+  .roi-hotspot:hover { background: rgba(0,113,227,0.18); border-color: #5AC8FA; }
+  .roi-label {
+    position: absolute; left: 0; top: -22px; background: rgba(12,13,18,0.82); backdrop-filter: blur(6px);
+    color: #fff; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 5px; white-space: nowrap; pointer-events: none;
+  }
+  .stage-badge-tl {
+    position: absolute; top: 10px; left: 10px; background: rgba(12,13,18,0.74); backdrop-filter: blur(8px);
+    color: #fff; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-pill);
+    border: 1px solid rgba(255,255,255,0.15); pointer-events: none;
+  }
+  .controls-3d { display: none; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .controls-3d.show { display: flex; }
+
+  /* Orthogonal XZ/YZ Depth Strip */
+  .xz-strip-panel { border-top: 1px solid var(--hairline); background: var(--surface-subtle); padding: 12px 20px 16px; }
+  .xz-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .xz-title { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+  .xz-sub { font-size: 11px; color: var(--ink-muted); }
+  .xz-canvas-box { border-radius: 10px; overflow: hidden; border: 1px solid var(--hairline-strong); background: #08090C; cursor: ns-resize; touch-action: none; }
+  .xz-canvas-box canvas { width: 100%; height: 112px; display: block; }
+
+  /* Right Clinical Scoring Card */
+  .score-panel { position: sticky; top: 68px; }
+  .score-body { padding: 18px 20px; }
+  .qb { margin-bottom: 13px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+  .qb:last-of-type { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  .qt { font-size: 13px; font-weight: 650; color: var(--ink); margin-bottom: 8px; line-height: 1.35; }
+  .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .g6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .opt {
+    appearance: none; border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink);
+    border-radius: 10px; padding: 8px 6px; font-family: inherit; font-size: 12px; font-weight: 600;
+    cursor: pointer; text-align: center; line-height: 1.25; transition: all 0.14s var(--ease);
+  }
+  .opt:hover { border-color: var(--accent); background: var(--surface-tint); }
+  .opt.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .opt.sel-ok { background: var(--green); border-color: var(--green); color: #fff; }
+  .opt.sel-bad { background: var(--rose); border-color: var(--rose); color: #fff; }
+  .opt.na { border-style: dashed; background: var(--surface-subtle); color: var(--ink-muted); }
+  .opt.na:hover { border-color: var(--ink-tertiary); color: var(--ink); }
+  .opt.na.sel { background: #636366; border-style: solid; border-color: #636366; color: #fff; }
+  .opt.wide { grid-column: 1 / -1; }
+  .score-foot { padding: 12px 20px; border-top: 1px solid var(--hairline); background: var(--surface-subtle); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .miss { color: var(--rose); font-size: 12px; font-weight: 600; }
+
+  /* Part 2: Apple 3-Panel Grid + Interactive Split-Curtain (exact Showcase style!) */
+  .p2-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 18px 20px; }
+  .p2-card { border: 1px solid var(--hairline-strong); border-radius: 16px; overflow: hidden; background: #08090C; display: flex; flex-direction: column; transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease); }
+  .p2-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(0,0,0,0.09); }
+  .p2-card.is-gt { border-color: rgba(29, 127, 60, 0.45); box-shadow: 0 0 0 2px rgba(29, 127, 60, 0.10); }
+  .p2-card-head { background: var(--surface); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--hairline); }
+  .p2-card.is-gt .p2-card-head { background: linear-gradient(180deg, #EDFBF1 0%, #F7FDF9 100%); }
+  .p2-name { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .p2-card.is-gt .p2-name { color: var(--green); }
+  .p2-tag { font-size: 11px; font-weight: 600; padding: 2.5px 8px; border-radius: 6px; background: var(--bg); color: var(--ink-secondary); }
+  .p2-card.is-gt .p2-tag { background: var(--green); color: #fff; }
+  .p2-xy-wrap { position: relative; aspect-ratio: 1 / 1; background: #08090C; cursor: zoom-in; overflow: hidden; }
+  .p2-xy-wrap.mode-3d { cursor: grab; touch-action: none; }
+  .p2-xy-wrap canvas { width: 100%; height: 100%; display: block; }
+  .p2-xz-wrap { background: #08090C; border-top: 1px solid rgba(255,255,255,0.12); cursor: ns-resize; touch-action: none; }
+  .p2-xz-wrap canvas { width: 100%; height: 86px; display: block; }
+
+  /* Interactive Split-Curtain Inspector */
+  .curtain-stage { display: none; padding: 20px 22px 22px; grid-template-columns: minmax(0, 560px) minmax(260px, 1fr); gap: 24px; align-items: start; justify-content: center; }
+  .curtain-stage.show { display: grid; }
+  .curtain-box {
+    position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden;
+    background: #08090C; border: 1px solid var(--hairline-strong); box-shadow: 0 12px 32px rgba(0,0,0,0.12);
+    user-select: none; touch-action: none; cursor: ew-resize;
+  }
+  .curtain-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .curtain-div { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.95); box-shadow: 0 0 12px rgba(0,0,0,0.7); pointer-events: none; transform: translateX(-1px); }
+  .curtain-knob {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.96); color: var(--ink);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; letter-spacing: -1px;
+  }
+  .curtain-tag {
+    position: absolute; top: 12px; background: rgba(12,13,18,0.80); backdrop-filter: blur(8px);
+    color: #fff; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: var(--radius-pill);
+    pointer-events: none; border: 1px solid rgba(255,255,255,0.18);
+  }
+  .curtain-tag.l { left: 12px; }
+  .curtain-tag.r { right: 12px; background: rgba(0,113,227,0.88); }
+  .curtain-side { background: var(--surface-subtle); border: 1px solid var(--hairline); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .curtain-mini-gt { border-radius: 12px; overflow: hidden; border: 1px solid rgba(29,127,60,0.35); background: #08090C; }
+  .curtain-mini-gt canvas { width: 100%; aspect-ratio: 1 / 1; display: block; cursor: zoom-in; }
+
+  .p2-pref-card { margin-top: 16px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .p2-pref-btns { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; flex: 1; min-width: 520px; }
+
+  /* Apple High-Res Lightbox Modal */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 400; background: rgba(12,13,18,0.80);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  .lightbox.open { display: flex; }
+  .lb-dialog {
+    width: min(1180px, 96vw); max-height: 92vh; overflow-y: auto;
+    background: #141519; color: #F5F5F7; border-radius: 22px;
+    border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 24px 64px rgba(0,0,0,0.55); padding: 20px 22px 24px;
+  }
+  .lb-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .lb-title { font-size: 16px; font-weight: 650; }
+  .lb-sub { font-size: 12px; color: #A1A1A6; margin-top: 2px; }
+  .lb-close {
+    appearance: none; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08); color: #F5F5F7;
+    width: 34px; height: 34px; border-radius: 50%; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .lb-close:hover { background: rgba(255,255,255,0.20); }
+  .lb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .lb-grid.two { grid-template-columns: repeat(2, 1fr); }
+  .lb-pane { background: #0B0C10; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.10); }
+  .lb-cap { padding: 8px 12px; font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; }
+  .lb-pane canvas { width: 100%; aspect-ratio: 1 / 1; display: block; }
+
+  .guide-pop { display: none; margin-bottom: 14px; padding: 14px 18px; }
+  .guide-pop.show { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .guide-item { font-size: 12.2px; color: var(--ink-secondary); line-height: 1.5; }
+  .guide-item b { color: var(--ink); display: block; margin-bottom: 2px; }
+
+  @media (max-width: 1060px) {
+    .split-p1 { grid-template-columns: 1fr; }
+    .score-panel { position: static; }
+    .fgrid { grid-template-columns: repeat(2, 1fr); }
+    .cal-grid, .p2-grid3, .lb-grid { grid-template-columns: 1fr; }
+    .curtain-stage { grid-template-columns: 1fr; }
+    .p2-pref-btns { min-width: 0; grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <div class="nav-brand">
+      <span class="nav-dot"></span>
+      <span>临床医师三维病理评估 <span class="ei">Clinician Study</span></span>
+      <span class="nav-badge">医师诊断版</span>
+    </div>
+    <div class="nav-right">
+      <button class="btn btn-sm" id="btnGuide" style="display:none;">? 评分参考</button>
+      <div class="pbar"><div class="pfill" id="pfill"></div></div>
+      <span class="pill num" id="ptxt">准备中</span>
+      <span class="pill num" id="ttxt">00:00</span>
+      <span class="pill ok" id="stxt">连接中…</span>
+    </div>
+  </div>
+</nav>
+
+<!-- ==================== PAGE 1: SETUP & APPLE CALIBRATION ==================== -->
+<section class="page active" id="pgSetup">
+  <div class="wrap-setup">
+    <div class="panel panel-pad">
+      <div class="eyebrow">Tier 2 · Blinded Clinical Diagnostic Validation</div>
+      <h1>三维病理重建 · 临床可诊断性盲法评估 <span class="en">Blinded 3D Pathology Diagnostic Sufficiency &amp; Concordance Study</span></h1>
+      <p class="lead" id="estMinLine">直连服务器流式加载无损大视野三维病理切片，重点评估重建结果是否依然支持临床诊断及与真实 3D 真值的一致性（预计约 16–18 分钟；每题均含「无法判断 / 无法分辨」，无需硬猜）。<span class="en" id="estMinEn">Streaming lossless large-FOV 3D pathology from the server (~16–18 min; GT-locked display window; non-forced N/A on every item).</span></p>
+
+      <div class="fgrid">
+        <div class="field">
+          <label>医师编号 <span class="ei">Pathologist ID *</span></label>
+          <input id="inId" placeholder="例如 MD01" value="MD01" />
+        </div>
+        <div class="field">
+          <label>临床职称 <span class="ei">Clinical Title</span></label>
+          <select id="inRole">
+            <option value="chief_pathologist">主任医师 (Chief)</option>
+            <option value="assoc_chief_pathologist">副主任医师 (Assoc. Chief)</option>
+            <option value="attending_pathologist" selected>主治医师 (Attending)</option>
+            <option value="resident_pathologist">住院医师 (Resident)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>从业年限（年）<span class="ei">Years</span></label>
+          <input id="inYears" type="number" min="0" max="60" value="8" />
+        </div>
+        <div class="field">
+          <label>主要亚专科 <span class="ei">Subspecialty</span></label>
+          <select id="inSpec">
+            <option value="general">常规外科病理 (General Surgical)</option>
+            <option value="gu">泌尿/前列腺病理 (GU / Prostate)</option>
+            <option value="breast">乳腺病理 (Breast)</option>
+            <option value="derm">皮肤/黑色素瘤 (Dermatopathology)</option>
+            <option value="gi">消化/胃肠病理 (GI)</option>
+            <option value="digital">数字/分子病理 (Digital / Other)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="banner ok" id="resBox">
+        <span id="resMsg"></span>
+        <button class="btn btn-pri btn-sm" id="btnResume">继续上次进度 →</button>
+      </div>
+      <div class="banner warn" id="warnBox">
+        <span id="warnMsg"></span>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--ink-muted);" id="srvInfo">正在检测服务端真实数据包…</span>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button class="btn btn-pri" id="btnStart">开始正式盲法评估 → <span class="en">Start Evaluation</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Apple 3-Card BARS Calibration Reference -->
+    <div class="panel cal-section">
+      <div class="cal-top">
+        <div>
+          <h2>评分标准行为锚定示例（非正式测试集）<span class="ei">Behaviorally Anchored Calibration Reference</span></h2>
+          <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">点击任意图像可打开全屏高清灯箱；切换组织全貌与 2× 多细胞放大直观对比三档基准。</div>
+        </div>
+        <div class="seg-wrap" id="calScaleSeg">
+          <button class="seg-btn active" data-s="tissue" type="button">组织级大视野 (Tissue)</button>
+          <button class="seg-btn" data-s="cell" type="button">2× 多细胞放大 (Zoom)</button>
+        </div>
+      </div>
+      <div class="cal-grid">
+        <div class="loader" id="calLoader">正在从服务器加载高清校准样本…</div>
+        <article class="cal-card">
+          <div class="cal-head lo"><span>1 · 不可诊断</span><span>Non-diagnostic</span></div>
+          <div class="cal-stage" data-cal-lb="0"><canvas id="calLoXY"></canvas></div>
+          <div class="cal-xz-wrap"><canvas id="calLoXZ"></canvas></div>
+          <div class="cal-desc"><b>满足任一即判 1：</b>核融合糊化分不清单核；XZ 明显台阶双影；或局部撕裂错位失真。</div>
+        </article>
+        <article class="cal-card">
+          <div class="cal-head md"><span>2 · 仅辅助参考</span><span>Auxiliary only</span></div>
+          <div class="cal-stage" data-cal-lb="1"><canvas id="calMdXY"></canvas></div>
+          <div class="cal-xz-wrap"><canvas id="calMdXZ"></canvas></div>
+          <div class="cal-desc"><b>宏观可辨、细节偏软：</b>腺腔/肿瘤边界可辨且无致命假结构，但 2× 放大下核轮廓发虚、XZ 轻度拖影。</div>
+        </article>
+        <article class="cal-card">
+          <div class="cal-head hi"><span>3 · 可独立诊断</span><span>Diagnostic quality</span></div>
+          <div class="cal-stage" data-cal-lb="2"><canvas id="calHiXY"></canvas></div>
+          <div class="cal-xz-wrap"><canvas id="calHiXZ"></canvas></div>
+          <div class="cal-desc"><b>达到临床诊断清晰度：</b>组织全貌与 2× 放大下单个细胞核清晰锐利，XZ 斜向连续无重影。</div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PAGE 2: PART 1 SINGLE-CASE CLINICAL EVALUATION ==================== -->
+<section class="page" id="pgP1">
+  <div class="wrap-work">
+    <div class="panel guide-pop" id="guidePop">
+      <div class="guide-item"><b style="color:var(--rose);">1 · 不可诊断 (Non-diagnostic)</b>核融合糊化、XZ 明显断层重影或错位撕裂，无法进行可靠判读。</div>
+      <div class="guide-item"><b style="color:var(--amber);">2 · 仅辅助参考 (Auxiliary only)</b>宏观组织轮廓可辨、无误导假结构，但局部核细节发虚或 Z 轴轻度拖影。</div>
+      <div class="guide-item"><b style="color:var(--green);">3 · 可独立诊断 (Diagnostic quality)</b>组织结构与 2× 单核细节均清晰锐利，XZ/3D 连续自然，可直接下诊断。</div>
+    </div>
+
+    <div class="split-p1">
+      <!-- Left: Apple Showcase Microscopy Viewer -->
+      <div class="panel viewer-panel">
+        <div class="loader" id="ld1">正在流式加载高清三维组织体块…</div>
+        <div class="panel-header">
+          <div>
+            <div class="cohort-h" id="p1Cohort">—</div>
+            <div class="cohort-sub" id="p1CohortSub">—</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="case-id-pill" id="p1Code">MD1-000000</span>
+            <span class="pill num" id="p1Idx">1 / 33</span>
+          </div>
+        </div>
+
+        <!-- Non-Input Axial Proof Ribbon -->
+        <div class="qual-axial-ribbon">
+          <div class="qual-axial-left">
+            <svg class="qual-ruler-svg" id="p1AxialSvg" viewBox="0 0 176 26"></svg>
+            <div class="qual-axial-caption" id="p1AxialCap">—</div>
+          </div>
+          <div class="z-pills" id="p1ZPills"></div>
+        </div>
+
+        <!-- Apple Segmented View + Channel Controls -->
+        <div class="qual-controls-bar">
+          <div class="qual-ctrl-row">
+            <div class="seg-wrap" id="p1ViewSeg">
+              <button class="seg-btn active" data-view="tissue" type="button">组织级大视野 <span style="opacity:.65;">Tissue</span></button>
+              <button class="seg-btn" data-view="cell" type="button">2× 多细胞放大 <span style="opacity:.65;">Zoom</span></button>
+              <button class="seg-btn" data-view="3d" type="button">3D 立体旋转 <span style="opacity:.65;">3D Cube</span></button>
+            </div>
+            <div style="display:flex;gap:7px;align-items:center;">
+              <button class="qual-check-pill active" id="p1RoiToggle" type="button">放大框</button>
+              <button class="btn btn-sm" id="p1LbBtn" type="button">高清灯箱 ↗</button>
+            </div>
+          </div>
+          <div class="qual-ctrl-row">
+            <div class="qual-channel-pills" id="p1ChPills"></div>
+            <button class="qual-check-pill" id="p1GrayToggle" type="button" style="display:none;">单通道灰度</button>
+          </div>
+        </div>
+
+        <!-- Main Retina Microscopy Stage -->
+        <div class="stage-main">
+          <div class="xy-frame" id="p1Frame">
+            <canvas id="c1Main"></canvas>
+            <div class="roi-hotspot" id="p1Hotspot" title="点击进入 2× 多细胞局部放大">
+              <span class="roi-label">2× 多细胞放大区 ↗</span>
+            </div>
+            <span class="stage-badge-tl" id="p1StageBadge">非输入层 z* = 23</span>
+          </div>
+          <div class="controls-3d" id="p1Ctrl3D">
+            <button class="btn btn-sm" data-ang="32,34">等轴 3D</button>
+            <button class="btn btn-sm" data-ang="0,85">顶视 XY</button>
+            <button class="btn btn-sm" data-ang="0,4">侧视 XZ</button>
+            <button class="btn btn-sm" data-ang="90,4">侧视 YZ</button>
+            <span style="font-size:11.5px;color:var(--ink-muted);">按住图像拖拽可 360° 旋转</span>
+          </div>
+        </div>
+
+        <!-- Orthogonal XZ / YZ Depth Strip -->
+        <div class="xz-strip-panel">
+          <div class="xz-head">
+            <div>
+              <div class="xz-title" id="p1OrthoTitle">正交 XZ 深度剖面（查 Z 轴连续性与重影）</div>
+              <div class="xz-sub">纵轴 z = 0…47 · 右侧白刻线 = 观测输入层 · 蓝虚线 = 当前非输入层 z*（上下拖拽可扫层）</div>
+            </div>
+            <div class="seg-wrap" id="p1OrthoSeg">
+              <button class="seg-btn active" data-ax="xz" type="button">XZ</button>
+              <button class="seg-btn" data-ax="yz" type="button">YZ</button>
+            </div>
+          </div>
+          <div class="xz-canvas-box"><canvas id="c1Ortho"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Right: Minimalist Apple Clinical Scoring Card -->
+      <div class="panel score-panel">
+        <div class="panel-header">
+          <div>
+            <h2>临床诊断评估 <span class="ei">Clinical Assessment</span></h2>
+            <div class="cohort-sub">严格双盲 · 难以判断请直接点「无法判断 / 无法分辨」</div>
+          </div>
+        </div>
+        <div class="score-body">
+          <div class="qb" id="q_sufficiency">
+            <div class="qt">1. 该三维重建能否用于临床诊断？<span class="en">Diagnostic Sufficiency</span></div>
+            <div class="g4" data-f="sufficiency">
+              <button class="opt" data-v="1" type="button">不可诊断<span class="en">Non-diag</span></button>
+              <button class="opt" data-v="2" type="button">仅辅助参考<span class="en">Auxiliary</span></button>
+              <button class="opt" data-v="3" type="button">可独立诊断<span class="en">Diagnostic</span></button>
+              <button class="opt na" data-v="na" type="button">无法判断<span class="en">N/A</span></button>
+            </div>
+          </div>
+
+          <div class="qb" id="q_diagnosis">
+            <div class="qt" id="p1DiagT">2. 病理结构分级判读<span class="en" id="p1DiagEn">Pathological Grading</span></div>
+            <div class="g2" id="p1DiagBox" data-f="diagnosis"></div>
+          </div>
+
+          <div class="qb" id="q_confidence">
+            <div class="qt">3. 您对上述诊断/分级判读的信心程度？<span class="en">Diagnostic Confidence (1–5)</span></div>
+            <div class="g6" data-f="confidence">
+              <button class="opt" data-v="1" type="button">1<span class="en">很低</span></button>
+              <button class="opt" data-v="2" type="button">2<span class="en">较低</span></button>
+              <button class="opt" data-v="3" type="button">3<span class="en">中等</span></button>
+              <button class="opt" data-v="4" type="button">4<span class="en">较高</span></button>
+              <button class="opt" data-v="5" type="button">5<span class="en">确信</span></button>
+              <button class="opt na" data-v="na" type="button">无法<span class="en">N/A</span></button>
+            </div>
+          </div>
+
+          <div class="qb" id="q_safety">
+            <div class="qt">4. 是否存在可能误导诊断的伪影/假结构？<span class="en">Artifact / Hallucination Safety</span></div>
+            <div class="g4" data-f="safety">
+              <button class="opt" data-v="3" type="button">安全无伪影<span class="en">Clean</span></button>
+              <button class="opt" data-v="2" type="button">轻微无碍<span class="en">Minor</span></button>
+              <button class="opt" data-v="1" type="button">误导风险<span class="en">Risk</span></button>
+              <button class="opt na" data-v="na" type="button">无法判断<span class="en">N/A</span></button>
+            </div>
+          </div>
+
+          <div class="qb" id="q_turing">
+            <div class="qt">5. 直觉判断该三维图像来源？<span class="en">Visual Turing Test</span></div>
+            <div class="g3" data-f="turing">
+              <button class="opt" data-v="real" type="button">真实 3D 真值<span class="en">Real 3D GT</span></button>
+              <button class="opt" data-v="ai" type="button">AI 算法重建<span class="en">AI-Recon</span></button>
+              <button class="opt na" data-v="na" type="button">无法分辨<span class="en">Unsure</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="score-foot">
+          <button class="btn" id="btnP1Prev" type="button">← 上一例</button>
+          <span class="miss" id="p1Miss"></span>
+          <button class="btn btn-pri" id="btnP1Next" type="button">下一例 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PAGE 3: PART 2 REFERENCE-GUIDED COMPARISON (GRID + SPLIT CURTAIN + 3D) ==================== -->
+<section class="page" id="pgP2">
+  <div class="wrap-work">
+    <div class="panel viewer-panel">
+      <div class="loader" id="ld2">正在同步加载三组高清三维体块（真值 + 方案 A + 方案 B）…</div>
+      <div class="panel-header">
+        <div>
+          <div class="cohort-h" id="p2Cohort">—</div>
+          <div class="cohort-sub">第二部分 · 对照真实 3D 真值，比较匿名方案 A 与方案 B 哪一个更利于临床诊断 <span class="ei">Part 2 · Reference-Guided Diagnostic Preference</span></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="case-id-pill" id="p2Code">MD2-000000</span>
+          <span class="pill num" id="p2Idx">1 / 10</span>
+        </div>
+      </div>
+
+      <div class="qual-axial-ribbon">
+        <div class="qual-axial-left">
+          <svg class="qual-ruler-svg" id="p2AxialSvg" viewBox="0 0 176 26"></svg>
+          <div class="qual-axial-caption" id="p2AxialCap">—</div>
+        </div>
+        <div class="z-pills" id="p2ZPills"></div>
+      </div>
+
+      <div class="qual-controls-bar">
+        <div class="qual-ctrl-row">
+          <div class="seg-wrap" id="p2LayoutSeg">
+            <button class="seg-btn active" data-lay="grid" type="button">三联高清并排 (GT / A / B)</button>
+            <button class="seg-btn" data-lay="curtain" type="button">交互对比幕布 (◀▶ 逐像素)</button>
+            <button class="seg-btn" data-lay="3d" type="button">三屏同步 3D 旋转</button>
+          </div>
+          <div class="seg-wrap" id="p2ScaleSeg">
+            <button class="seg-btn active" data-s="tissue" type="button">组织级大视野 (Tissue)</button>
+            <button class="seg-btn" data-s="cell" type="button">2× 多细胞放大 (Zoom)</button>
+          </div>
+        </div>
+        <div class="qual-ctrl-row">
+          <div class="qual-channel-pills" id="p2ChPills"></div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="qual-check-pill" id="p2GrayToggle" type="button" style="display:none;">单通道灰度</button>
+            <button class="btn btn-sm" id="p2LbBtn" type="button">三联全屏灯箱 ↗</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Layout 1 & 3: 3-Panel High-Res Grid / Synced 3D -->
+      <div class="p2-grid3" id="p2GridStage">
+        <article class="p2-card is-gt">
+          <div class="p2-card-head"><span class="p2-name">真值参照 · Reference 3D GT</span><span class="p2-tag">Ground Truth</span></div>
+          <div class="p2-xy-wrap" id="p2WrapRef" data-p2-lb="ref"><canvas id="c2RefXY"></canvas></div>
+          <div class="p2-xz-wrap" id="p2XzRef"><canvas id="c2RefXZ"></canvas></div>
+        </article>
+        <article class="p2-card">
+          <div class="p2-card-head"><span class="p2-name">匿名方案 A · Option A</span><span class="p2-tag">Blinded A</span></div>
+          <div class="p2-xy-wrap" id="p2WrapA" data-p2-lb="a"><canvas id="c2AXY"></canvas></div>
+          <div class="p2-xz-wrap" id="p2XzA"><canvas id="c2AXZ"></canvas></div>
+        </article>
+        <article class="p2-card">
+          <div class="p2-card-head"><span class="p2-name">匿名方案 B · Option B</span><span class="p2-tag">Blinded B</span></div>
+          <div class="p2-xy-wrap" id="p2WrapB" data-p2-lb="b"><canvas id="c2BXY"></canvas></div>
+          <div class="p2-xz-wrap" id="p2XzB"><canvas id="c2BXZ"></canvas></div>
+        </article>
+      </div>
+
+      <!-- Layout 2: Interactive Split-Curtain Inspector (exact Apple Showcase crown jewel!) -->
+      <div class="curtain-stage" id="p2CurtainStage">
+        <div class="curtain-box" id="p2CurtainBox">
+          <canvas id="c2CurtainR"></canvas>
+          <canvas id="c2CurtainL"></canvas>
+          <div class="curtain-div" id="p2CurtainDiv"><div class="curtain-knob">◀▶</div></div>
+          <div class="curtain-tag l" id="p2TagL">左：匿名方案 A</div>
+          <div class="curtain-tag r" id="p2TagR">右：匿名方案 B</div>
+        </div>
+        <div class="curtain-side">
+          <div style="font-size:12px;font-weight:650;color:var(--ink);">选择幕布左右对比组合 <span class="en">Drag ◀▶ across nuclei to inspect sharpness</span></div>
+          <div class="seg-wrap" id="p2CurtainPairSeg" style="width:100%;justify-content:space-between;">
+            <button class="seg-btn active" data-pair="a:b" style="flex:1;" type="button">方案 A ⇄ B</button>
+            <button class="seg-btn" data-pair="ref:a" style="flex:1;" type="button">真值 ⇄ A</button>
+            <button class="seg-btn" data-pair="ref:b" style="flex:1;" type="button">真值 ⇄ B</button>
+          </div>
+          <div style="font-size:11.5px;font-weight:600;color:var(--green);margin-top:4px;">真实 3D 真值参照（点击放大）</div>
+          <div class="curtain-mini-gt"><canvas id="c2CurtainRefMini"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Preference Bar -->
+    <div class="panel p2-pref-card">
+      <button class="btn" id="btnP2Prev" type="button">← 上一组</button>
+      <div class="p2-pref-btns" id="p2PrefBox">
+        <button class="opt" data-v="-2" type="button">A 明显更利于诊断<span class="en">A Much Better</span></button>
+        <button class="opt" data-v="-1" type="button">A 略利于诊断<span class="en">A Slightly Better</span></button>
+        <button class="opt" data-v="0" type="button">诊断价值相当<span class="en">Equivalent / Tie</span></button>
+        <button class="opt" data-v="1" type="button">B 略利于诊断<span class="en">B Slightly Better</span></button>
+        <button class="opt" data-v="2" type="button">B 明显更利于诊断<span class="en">B Much Better</span></button>
+        <button class="opt na" data-v="na" type="button">无法判断<span class="en">Cannot decide</span></button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="miss" id="p2Miss"></span>
+        <button class="btn btn-pri" id="btnP2Next" type="button">下一组 →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PAGE 4: COMPLETION ==================== -->
+<section class="page" id="pgDone">
+  <div class="wrap-setup">
+    <div class="panel panel-pad" style="text-align:center;">
+      <div class="eyebrow">Evaluation Completed</div>
+      <h1 id="doneTitle">感谢您的临床专业评估！<span class="en">Thank You for Your Clinical Evaluation</span></h1>
+      <p class="lead" id="doneMsg" style="margin:12px auto 20px;max-width:620px;"></p>
+      <div class="banner warn" id="doneWarn" style="justify-content:center;margin-bottom:16px;"></div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <button class="btn btn-pri" id="btnRetrySync" style="display:none;" type="button">统一上传到云端</button>
+        <button class="btn btn-pri" id="btnDlJson" type="button">下载评估结果 (.json)</button>
+        <button class="btn" id="btnCopyJson" type="button">一键复制结果文本（发微信）</button>
+        <button class="btn" id="btnDlCsv" type="button">下载表格备份 (.csv)</button>
+      </div>
+      <div id="copyToast" style="margin-top:10px;font-size:12.5px;color:var(--green);min-height:18px;font-weight:600;"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== APPLE HIGH-RES LIGHTBOX MODAL ==================== -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+  <div class="lb-dialog">
+    <div class="lb-top">
+      <div>
+        <div class="lb-title" id="lbTitle">—</div>
+        <div class="lb-sub" id="lbSub">—</div>
+      </div>
+      <button class="lb-close" id="lbClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="lb-grid" id="lbGrid"></div>
+  </div>
+</div>
+
+<script src="site_config.js"></script>
+<script src="viewer_core.js"></script>
+<script>
+(function () {
+  const C = window.LaPriCore;
+  const CFG = window.LAPRI_SITE_CONFIG || {};
+  const ED = "doctor";
+  const st = {
+    mode: "offline", manifest: null, pack: null, preset: "full20", serverPackId: null,
+    reader: null, startedAt: null, sec: 0, timer: null,
+    saveSeq: 0, syncChain: Promise.resolve(true), dirtyUnsynced: false, completed: false,
+    // Calibration state
+    calVols: null, calScale: "tissue",
+    // Part 1 state
+    i1: 0, v1: null, z1: 23, cx1: 128, cy1: 128, view1: "tissue", ch1: "he", gray1: false, roi1: true, ortho1: "xz", yaw1: 32, pitch1: 34, t1: 0, r1: {},
+    // Part 2 state
+    i2: 0, v2: null, z2: 23, cx2: 128, cy2: 128, lay2: "grid", scale2: "tissue", ch2: "he", gray2: false, yaw2: 32, pitch2: 34, pair2: "a:b", pct2: 0.5, t2: 0, r2: {},
+    pendingResume: null,
+  };
+
+  const $ = id => document.getElementById(id);
+  const showPage = id => { document.querySelectorAll(".page").forEach(p => p.classList.remove("active")); $(id).classList.add("active"); window.scrollTo({ top: 0, behavior: "instant" }); };
+
+  function startTimer() {
+    if (st.timer) return;
+    st.timer = setInterval(() => {
+      st.sec++;
+      const m = String(Math.floor(st.sec / 60)).padStart(2, "0"), s = String(st.sec % 60).padStart(2, "0");
+      $("ttxt").textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  function updateProgress() {
+    if (!st.pack) return;
+    const n1 = st.pack.part1.length, n2 = (st.pack.part2 || []).length, tot = n1 + n2;
+    const d1 = st.pack.part1.filter(it => done1(st.r1[it.item_id])).length;
+    const d2 = (st.pack.part2 || []).filter(it => st.r2[it.item_id] && st.r2[it.item_id].pref !== undefined).length;
+    $("pfill").style.width = `${tot ? Math.round(((d1 + d2) / tot) * 100) : 0}%`;
+    $("ptxt").textContent = `${d1 + d2} / ${tot}`;
+  }
+
+  function done1(r) { return !!(r && r.sufficiency && r.diagnosis && r.confidence && r.safety && r.turing); }
+
+  function buildPayload(completed = false, seqOverride = null) {
+    return {
+      schema_version: "study3d_doctor_v6_static", edition: ED, preset: st.preset || "full20",
+      mode: st.mode, pack_id: st.pack.pack_id, is_demo: !!st.pack.is_demo,
+      reader: st.reader, started_at: st.startedAt, submitted_at: new Date().toISOString(),
+      elapsed_sec: st.sec, completed, save_seq: seqOverride != null ? seqOverride : (st.saveSeq || 0),
+      part1: st.pack.part1.map((it, i) => {
+        const r = st.r1[it.item_id] || {};
+        return {
+          order_idx: i + 1, item_id: it.item_id, cohort: it.cohort,
+          vol_token: it.vol_token || null, is_qc_repeat: !!it.is_qc_repeat, qc_source_item_id: it.qc_source_item_id || null,
+          sufficiency: r.sufficiency || null, diagnosis: r.diagnosis || null, confidence: r.confidence || null,
+          safety: r.safety || null, turing: r.turing || null, dwell_ms: r.dwell_ms || 0, used_3d: !!r.used_3d
+        };
+      }),
+      part2: (st.pack.part2 || []).map((it, i) => {
+        const r = st.r2[it.item_id] || {};
+        return {
+          order_idx: i + 1, item_id: it.item_id, cohort: it.cohort,
+          ref_token: (it.ref && it.ref.vol_token) || null,
+          left_token: (it.left && it.left.vol_token) || null,
+          right_token: (it.right && it.right.vol_token) || null,
+          pref_score_B_minus_A: r.pref !== undefined ? r.pref : null, reasons: [], dwell_ms: r.dwell_ms || 0, used_3d: !!r.used_3d
+        };
+      })
+    };
+  }
+
+  function persistLocal(payload) {
+    try { localStorage.setItem(`study3d_${ED}_${C.sanitizeId(st.reader.id)}`, JSON.stringify(payload)); } catch (_) {}
+  }
+
+  function syncServer(completed = false) {
+    if (!st.pack || !st.reader) return Promise.resolve({ ok: false, configured: false });
+    st.saveSeq = (st.saveSeq || 0) + 1;
+    const seq = st.saveSeq;
+    const payload = buildPayload(completed, seq);
+    persistLocal(payload);
+    // Static mode: save silently to localStorage while answering, unified upload at the end!
+    if (st.mode === "static") {
+      if (!completed) {
+        $("stxt").textContent = "本地已暂存";
+        $("stxt").className = "pill ok";
+        return Promise.resolve({ ok: true, configured: false });
+      }
+      const job = st.syncChain.then(async () => {
+        const res = await C.submitUnifiedResult(payload, "static");
+        if (res.ok) {
+          $("stxt").textContent = "已统一上传";
+          $("stxt").className = "pill ok";
+        } else if (res.configured) {
+          $("stxt").textContent = "待手动导出";
+          $("stxt").className = "pill warn";
+        } else {
+          $("stxt").textContent = "评估已完成";
+          $("stxt").className = "pill ok";
+        }
+        return res;
+      });
+      st.syncChain = job.catch(() => ({ ok: false, configured: false }));
+      return job;
+    }
+    if (st.mode !== "server") { st.dirtyUnsynced = true; return Promise.resolve({ ok: false, configured: false }); }
+    const job = st.syncChain.then(async () => {
+      const res = await C.submitUnifiedResult(payload, "server");
+      if (res.ok) {
+        if (seq === st.saveSeq) {
+          st.dirtyUnsynced = false;
+          $("stxt").textContent = completed ? "已安全提交" : "已自动保存";
+          $("stxt").className = "pill ok";
+        }
+        return res;
+      }
+      st.dirtyUnsynced = true;
+      $("stxt").textContent = "本地已缓存(待同步)";
+      $("stxt").className = "pill warn";
+      return res;
+    });
+    st.syncChain = job.catch(() => ({ ok: false, configured: true }));
+    return job;
+  }
+
+  // ==================== Channel Pills Builder ====================
+  function renderChannelPills(wrapEl, grayBtn, cohort, activeMode, grayState, onPick) {
+    const meta = C.COHORT_META[cohort] || C.COHORT_META.cycif;
+    const chs = meta.channels;
+    const items = [];
+    if (meta.supportsHE) items.push({ id: "he", label: "虚拟 H&E", dotClass: "he" });
+    items.push({ id: "composite", label: cohort === "tripath" ? "双光片融合" : "多通道融合", dotClass: "tri" });
+    chs.forEach((c, idx) => items.push({ id: `ch${idx}`, label: `Ch${idx + 1} · ${c.name}`, hex: c.hex }));
+
+    wrapEl.innerHTML = "";
+    items.forEach(it => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "qch-pill" + (activeMode === it.id ? " active" : "");
+      const dot = document.createElement("span");
+      dot.className = "qch-dot" + (it.dotClass ? ` ${it.dotClass}` : "");
+      if (it.hex) dot.style.background = it.hex;
+      const lbl = document.createElement("span");
+      lbl.textContent = it.label;
+      b.append(dot, lbl);
+      b.addEventListener("click", () => onPick(it.id));
+      wrapEl.appendChild(b);
+    });
+    const isSingle = activeMode.startsWith("ch");
+    grayBtn.style.display = isSingle ? "inline-flex" : "none";
+    grayBtn.classList.toggle("active", !!grayState);
+  }
+
+  // ==================== Calibration (Real Server or Fallback) ====================
+  async function loadCalibration(calSpec) {
+    const ld = $("calLoader");
+    ld.classList.add("show");
+    try {
+      const specs = calSpec
+        ? [
+            { vol_token: calSpec.low.vol_token, cohort: calSpec.low.cohort || "tripath", target_z: calSpec.low.target_z || 23, fast_only: true, arm: "calib_low", seed: "cal" },
+            { vol_token: calSpec.mid.vol_token, cohort: calSpec.mid.cohort || "tripath", target_z: calSpec.mid.target_z || 23, fast_only: true, arm: "calib_mid", seed: "cal" },
+            { vol_token: calSpec.high.vol_token, cohort: calSpec.high.cohort || "tripath", target_z: calSpec.high.target_z || 23, fast_only: true, arm: "gt", seed: "cal" },
+          ]
+        : [
+            { cohort: "tripath", target_z: 23, arm: "calib_low", seed: "cal_t" },
+            { cohort: "tripath", target_z: 23, arm: "calib_mid", seed: "cal_t" },
+            { cohort: "tripath", target_z: 23, arm: "gt", seed: "cal_t" },
+          ];
+      const vols = await Promise.all(specs.map(s => C.resolveVolume(s, st.mode)));
+      st.calVols = { vols, cohort: specs[0].cohort, z: specs[0].target_z };
+      drawCalibration();
+    } catch (e) {
+      console.warn("Calibration load error:", e);
+    } finally {
+      ld.classList.remove("show");
+    }
+  }
+
+  function drawCalibration() {
+    if (!st.calVols) return;
+    const { vols, cohort, z } = st.calVols;
+    const zoom = st.calScale === "cell";
+    const mode = (C.COHORT_META[cohort] || C.COHORT_META.tripath).defaultMode;
+    const idsXY = ["calLoXY", "calMdXY", "calHiXY"];
+    const idsXZ = ["calLoXZ", "calMdXZ", "calHiXZ"];
+    vols.forEach((v, i) => {
+      C.drawXY($(idsXY[i]), v, z, v.W >> 1, v.H >> 1, cohort, mode, zoom, false, 0.50, { compactBar: true });
+      C.drawOrtho($(idsXZ[i]), v, "xz", v.H >> 1, z, v.W >> 1, cohort, mode, zoom, { cssH: 74, showVertLine: false });
+    });
+  }
+
+  $("calScaleSeg").addEventListener("click", e => {
+    const b = e.target.closest(".seg-btn"); if (!b) return;
+    $("calScaleSeg").querySelectorAll(".seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    st.calScale = b.dataset.s;
+    drawCalibration();
+  });
+
+  document.querySelectorAll("[data-cal-lb]").forEach(el => {
+    el.addEventListener("click", () => {
+      if (!st.calVols) return;
+      const { vols, cohort, z } = st.calVols;
+      const mode = (C.COHORT_META[cohort] || C.COHORT_META.tripath).defaultMode;
+      const zoom = st.calScale === "cell";
+      openLightbox(
+        `评分标准行为锚定示例 · ${zoom ? "2× 多细胞细节放大" : "组织级大视野"}`,
+        "非正式测试集 · 三档清晰度对照（按 Esc 或点击空白处关闭）",
+        [
+          { title: "1 · 不可诊断 (Non-diagnostic)", draw: c => C.drawXY(c, vols[0], z, vols[0].W >> 1, vols[0].H >> 1, cohort, mode, zoom, false, 0.50, { cssW: 360, cssH: 360 }) },
+          { title: "2 · 仅辅助参考 (Auxiliary only)", draw: c => C.drawXY(c, vols[1], z, vols[1].W >> 1, vols[1].H >> 1, cohort, mode, zoom, false, 0.50, { cssW: 360, cssH: 360 }) },
+          { title: "3 · 可独立诊断 (Diagnostic quality)", draw: c => C.drawXY(c, vols[2], z, vols[2].W >> 1, vols[2].H >> 1, cohort, mode, zoom, false, 0.50, { cssW: 360, cssH: 360 }) },
+        ]
+      );
+    });
+  });
+
+  // ==================== Apple Lightbox ====================
+  function openLightbox(title, sub, panes) {
+    $("lbTitle").textContent = title;
+    $("lbSub").textContent = sub;
+    const grid = $("lbGrid");
+    grid.className = "lb-grid" + (panes.length === 2 ? " two" : "");
+    grid.innerHTML = "";
+    panes.forEach(p => {
+      const box = document.createElement("div"); box.className = "lb-pane";
+      const cap = document.createElement("div"); cap.className = "lb-cap";
+      const sp = document.createElement("span"); sp.textContent = p.title;
+      cap.appendChild(sp);
+      const cv = document.createElement("canvas");
+      box.append(cap, cv);
+      grid.appendChild(box);
+      requestAnimationFrame(() => p.draw(cv));
+    });
+    $("lightbox").classList.add("open");
+  }
+  $("lbClose").addEventListener("click", () => $("lightbox").classList.remove("open"));
+  $("lightbox").addEventListener("click", e => { if (e.target.id === "lightbox") $("lightbox").classList.remove("open"); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("lightbox").classList.remove("open"); });
+
+  // ==================== Part 1 Viewer & Scoring ====================
+  function renderP1Frame() {
+    if (!st.v1) return;
+    const it = st.pack.part1[st.i1];
+    const v = st.v1;
+    const is3D = st.view1 === "3d";
+    const isZoom = st.view1 === "cell";
+    const frame = $("p1Frame");
+    frame.classList.toggle("mode-3d", is3D);
+    $("p1Ctrl3D").classList.toggle("show", is3D);
+    $("p1RoiToggle").style.display = st.view1 === "tissue" ? "inline-flex" : "none";
+
+    // Position clickable dashed 2x ROI hotspot in tissue mode
+    const hs = $("p1Hotspot");
+    if (st.view1 === "tissue" && st.roi1) {
+      hs.style.display = "block";
+      const sx = Math.max(0, Math.min(v.W - v.W / 2, st.cx1 - v.W / 4));
+      const sy = Math.max(0, Math.min(v.H - v.H / 2, st.cy1 - v.H / 4));
+      hs.style.left = `${(sx / v.W * 100).toFixed(2)}%`;
+      hs.style.top = `${(sy / v.H * 100).toFixed(2)}%`;
+      hs.style.width = "50%";
+      hs.style.height = "50%";
+    } else {
+      hs.style.display = "none";
+    }
+
+    if (is3D) {
+      $("p1StageBadge").textContent = `3D 立体渲染 · 偏航 ${Math.round(st.yaw1)}° 俯仰 ${Math.round(st.pitch1)}°`;
+      C.drawVolume3D($("c1Main"), v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { graySingle: st.gray1, highRes: true, onUpgrade: renderP1Frame });
+    } else {
+      $("p1StageBadge").textContent = `${isZoom ? "2× 多细胞放大" : "组织级大视野"} · 非输入层 z* = ${st.z1}`;
+      C.drawXY($("c1Main"), v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, isZoom, true, it.pixel_size_um, { graySingle: st.gray1, onUpgrade: renderP1Frame });
+    }
+
+    const cutPos = st.ortho1 === "xz" ? st.cy1 : st.cx1;
+    const otherPos = st.ortho1 === "xz" ? st.cx1 : st.cy1;
+    $("p1OrthoTitle").textContent = st.ortho1 === "xz" ? "正交 XZ 深度剖面（查 Z 轴连续性与重影）" : "正交 YZ 深度剖面（查 Z 轴连续性与重影）";
+    C.drawOrtho($("c1Ortho"), v, st.ortho1, cutPos, st.z1, otherPos, it.cohort, st.ch1, isZoom, { zObs: it.z_obs, graySingle: st.gray1, cssH: 112 });
+    C.renderAxialRibbonSVG($("p1AxialSvg"), $("p1AxialCap"), v.D, it.z_obs, it.unobserved_zs, st.z1, it.pixel_size_um, it.regime_label);
+    $("p1ZPills").querySelectorAll(".qz-pill").forEach(b => b.classList.toggle("active", Number(b.dataset.z) === st.z1));
+  }
+
+  async function loadP1(idx) {
+    st.i1 = idx;
+    const it = st.pack.part1[idx];
+    const meta = C.COHORT_META[it.cohort] || C.COHORT_META.cycif;
+    st.t1 = Date.now();
+    st.view1 = "tissue";
+    st.ch1 = meta.defaultMode;
+    st.gray1 = false;
+    st.ortho1 = "xz";
+    st.yaw1 = 32; st.pitch1 = 34;
+
+    $("p1Cohort").textContent = meta.name;
+    const fovStr = it.pixel_size_um ? ` · ${(256 * it.pixel_size_um).toFixed(0)}×${(256 * it.pixel_size_um).toFixed(0)} µm (${it.pixel_size_um} µm/px)` : "";
+    $("p1CohortSub").textContent = `${meta.en}${fovStr} · GT-Locked LUT`;
+    $("p1Code").textContent = it.item_id;
+    $("p1Idx").textContent = `${idx + 1} / ${st.pack.part1.length}`;
+    $("p1Miss").textContent = "";
+    $("btnP1Prev").disabled = idx === 0;
+    const isLast = idx === st.pack.part1.length - 1;
+    $("btnP1Next").textContent = isLast ? ((st.pack.part2 && st.pack.part2.length) ? "进入第二部分并排对比 →" : "完成并提交 →") : "下一例 →";
+
+    $("p1ViewSeg").querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.view === "tissue"));
+    $("p1OrthoSeg").querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.ax === "xz"));
+
+    // Build cohort-specific diagnostic question + N/A
+    $("p1DiagT").textContent = "";
+    $("p1DiagT").append(document.createTextNode(meta.diagTitle), Object.assign(document.createElement("span"), { className: "en", textContent: meta.diagEn }));
+    const dbox = $("p1DiagBox");
+    dbox.innerHTML = "";
+    meta.diagOpts.forEach(o => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "opt"; b.dataset.v = o.val;
+      b.append(document.createTextNode(o.label), Object.assign(document.createElement("span"), { className: "en", textContent: o.en }));
+      dbox.appendChild(b);
+    });
+    const naB = document.createElement("button"); naB.type = "button"; naB.className = "opt na wide"; naB.dataset.v = "na";
+    naB.append(document.createTextNode("无法判断 / 无法回答"), Object.assign(document.createElement("span"), { className: "en", textContent: "Cannot Assess / N/A" }));
+    dbox.appendChild(naB);
+
+    // Restore saved selections
+    const rec = st.r1[it.item_id] || {};
+    ["sufficiency", "diagnosis", "confidence", "safety", "turing"].forEach(f => {
+      const g = document.querySelector(`[data-f="${f}"]`);
+      if (!g) return;
+      g.querySelectorAll(".opt").forEach(b => {
+        b.classList.remove("sel", "sel-ok", "sel-bad");
+        if (rec[f] !== undefined && String(rec[f]) === String(b.dataset.v)) {
+          if (b.dataset.v === "na") b.classList.add("sel");
+          else if ((f === "sufficiency" || f === "safety") && b.dataset.v === "3") b.classList.add("sel-ok");
+          else if ((f === "sufficiency" || f === "safety") && b.dataset.v === "1") b.classList.add("sel-bad");
+          else b.classList.add("sel");
+        }
+      });
+    });
+
+    const pickCh1 = m => {
+      st.ch1 = m;
+      renderChannelPills($("p1ChPills"), $("p1GrayToggle"), it.cohort, st.ch1, st.gray1, pickCh1);
+      renderP1Frame();
+    };
+    renderChannelPills($("p1ChPills"), $("p1GrayToggle"), it.cohort, st.ch1, st.gray1, pickCh1);
+
+    $("ld1").classList.add("show");
+    try {
+      const v = await C.resolveVolume(it, st.mode);
+      st.v1 = v;
+      st.cx1 = v.W >> 1; st.cy1 = v.H >> 1;
+      const unobs = C.getUnobservedZs(v.D, it.unobserved_zs);
+      st.z1 = it.target_z != null ? it.target_z : unobs[Math.floor(unobs.length / 2)];
+      const zp = $("p1ZPills"); zp.innerHTML = "";
+      unobs.forEach(z => {
+        const b = document.createElement("button"); b.type = "button";
+        b.className = "qz-pill" + (z === st.z1 ? " active" : "");
+        b.dataset.z = z; b.textContent = `z*=${z}`;
+        b.addEventListener("click", () => { st.z1 = z; renderP1Frame(); });
+        zp.appendChild(b);
+      });
+      renderP1Frame();
+      // Preload next volume silently (both fast first-frame & full 3D bundle!)
+      if (idx + 1 < st.pack.part1.length && st.pack.part1[idx + 1].vol_token) {
+        const nxtTok = st.pack.part1[idx + 1].vol_token;
+        if (st.mode === "static") C.preloadStaticVolume(nxtTok, true);
+        else if (st.mode === "server") C.fetchVolumeFromServer(nxtTok).catch(() => {});
+      }
+    } finally {
+      $("ld1").classList.remove("show");
+    }
+    updateProgress();
+  }
+
+  // Part 1 Interactive Events
+  $("p1ViewSeg").addEventListener("click", e => {
+    const b = e.target.closest(".seg-btn"); if (!b) return;
+    $("p1ViewSeg").querySelectorAll(".seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    st.view1 = b.dataset.view;
+    if (st.view1 === "3d") {
+      const it = st.pack.part1[st.i1];
+      st.r1[it.item_id] = st.r1[it.item_id] || {};
+      st.r1[it.item_id].used_3d = true;
+    }
+    renderP1Frame();
+  });
+  $("p1OrthoSeg").addEventListener("click", e => {
+    const b = e.target.closest(".seg-btn"); if (!b) return;
+    $("p1OrthoSeg").querySelectorAll(".seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    st.ortho1 = b.dataset.ax;
+    renderP1Frame();
+  });
+  $("p1RoiToggle").addEventListener("click", () => { st.roi1 = !st.roi1; $("p1RoiToggle").classList.toggle("active", st.roi1); renderP1Frame(); });
+  $("p1GrayToggle").addEventListener("click", () => { st.gray1 = !st.gray1; $("p1GrayToggle").classList.toggle("active", st.gray1); renderP1Frame(); });
+  $("p1Hotspot").addEventListener("click", e => {
+    e.stopPropagation();
+    st.view1 = "cell";
+    $("p1ViewSeg").querySelectorAll(".seg-btn").forEach(x => x.classList.toggle("active", x.dataset.view === "cell"));
+    renderP1Frame();
+  });
+  $("p1Ctrl3D").addEventListener("click", e => {
+    const b = e.target.closest("[data-ang]"); if (!b) return;
+    const [y, p] = b.dataset.ang.split(",").map(Number);
+    st.yaw1 = y; st.pitch1 = p; renderP1Frame();
+  });
+
+  function openP1Lightbox() {
+    if (!st.v1) return;
+    const it = st.pack.part1[st.i1], v = st.v1, meta = C.COHORT_META[it.cohort] || C.COHORT_META.cycif;
+    openLightbox(
+      `${it.item_id} · ${meta.name}`,
+      `严格非输入切面 z* = ${st.z1} · GT-Locked LUT（左：组织级全貌 ｜ 中：2× 多细胞局部放大 ｜ 右：3D 立体渲染）`,
+      [
+        { title: "组织级大视野 (Tissue FOV)", draw: c => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, false, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1 }) },
+        { title: "2× 多细胞局部放大 (Detail)", draw: c => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, true, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1 }) },
+        { title: "3D 立体体渲染 (Volumetric)", draw: c => C.drawVolume3D(c, v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { cssW: 360, cssH: 360, graySingle: st.gray1, highRes: true }) },
+      ]
+    );
+  }
+  $("p1LbBtn").addEventListener("click", openP1Lightbox);
+
+  // Main Canvas Click (Lightbox in 2D / Orbit Drag in 3D)
+  let drag3d1 = null;
+  $("c1Main").addEventListener("pointerdown", e => {
+    if (!st.v1) return;
+    if (st.view1 === "3d") {
+      drag3d1 = { x: e.clientX, y: e.clientY, yaw: st.yaw1, pitch: st.pitch1 };
+      try { $("c1Main").setPointerCapture(e.pointerId); } catch (_) {}
+    } else {
+      openP1Lightbox();
+    }
+  });
+  $("c1Main").addEventListener("pointermove", e => {
+    if (!drag3d1) return;
+    st.yaw1 = (drag3d1.yaw + (e.clientX - drag3d1.x) * 0.65 + 360) % 360;
+    st.pitch1 = Math.max(-85, Math.min(85, drag3d1.pitch + (e.clientY - drag3d1.y) * 0.55));
+    renderP1Frame();
+  });
+  $("c1Main").addEventListener("pointerup", () => { drag3d1 = null; });
+
+  // Orthogonal XZ/YZ Scrub
+  let dragO1 = false;
+  const scrubO1 = e => {
+    if (!st.v1) return;
+    const p = C.canvasToVolumeOrtho($("c1Ortho"), st.v1, e.clientX, e.clientY, st.ortho1, st.ortho1 === "xz" ? st.cx1 : st.cy1, st.view1 === "cell");
+    st.z1 = p.z;
+    if (st.view1 !== "cell") { if (st.ortho1 === "xz") st.cx1 = p.u; else st.cy1 = p.u; }
+    renderP1Frame();
+  };
+  $("c1Ortho").addEventListener("pointerdown", e => { dragO1 = true; try { $("c1Ortho").setPointerCapture(e.pointerId); } catch (_) {} scrubO1(e); });
+  $("c1Ortho").addEventListener("pointermove", e => { if (dragO1) scrubO1(e); });
+  $("c1Ortho").addEventListener("pointerup", () => { dragO1 = false; });
+
+  // Part 1 Scoring Click
+  document.querySelector(".score-body").addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b || !st.pack) return;
+    const g = b.closest("[data-f]"); if (!g) return;
+    const f = g.dataset.f, it = st.pack.part1[st.i1];
+    const rec = st.r1[it.item_id] = st.r1[it.item_id] || { dwell_ms: 0, used_3d: false };
+    rec[f] = (b.dataset.v === "na") ? "na" : (["sufficiency", "confidence", "safety"].includes(f) ? Number(b.dataset.v) : b.dataset.v);
+    g.querySelectorAll(".opt").forEach(x => x.classList.remove("sel", "sel-ok", "sel-bad"));
+    if (b.dataset.v === "na") b.classList.add("sel");
+    else if ((f === "sufficiency" || f === "safety") && b.dataset.v === "3") b.classList.add("sel-ok");
+    else if ((f === "sufficiency" || f === "safety") && b.dataset.v === "1") b.classList.add("sel-bad");
+    else b.classList.add("sel");
+    $("p1Miss").textContent = "";
+    updateProgress();
+    syncServer(false);
+  });
+
+  let p1Busy = false;
+  $("btnP1Prev").addEventListener("click", async () => { if (p1Busy || st.i1 <= 0) return; p1Busy = true; try { await loadP1(st.i1 - 1); } finally { p1Busy = false; } });
+  $("btnP1Next").addEventListener("click", async () => {
+    if (p1Busy) return;
+    const it = st.pack.part1[st.i1], rec = st.r1[it.item_id] || {};
+    const miss = ["sufficiency", "diagnosis", "confidence", "safety", "turing"].filter(f => !rec[f]);
+    if (miss.length) { $("p1Miss").textContent = `还有 ${miss.length} 项未选（不确定请点「无法判断」）`; return; }
+    rec.dwell_ms = (rec.dwell_ms || 0) + (Date.now() - st.t1);
+    p1Busy = true;
+    try {
+      if (st.i1 + 1 < st.pack.part1.length) { syncServer(false); await loadP1(st.i1 + 1); }
+      else if (st.pack.part2 && st.pack.part2.length > 0) { syncServer(false); showPage("pgP2"); await loadP2(0); }
+      else { await finishStudy(); }
+    } finally { p1Busy = false; }
+  });
+
+  // ==================== Part 2: 3-Panel Grid + Interactive Split-Curtain + Synced 3D ====================
+  function applyCurtainPct(p) {
+    st.pct2 = Math.max(0.04, Math.min(0.96, p));
+    const pct = (st.pct2 * 100).toFixed(2);
+    $("c2CurtainL").style.clipPath = `inset(0 ${(100 - st.pct2 * 100).toFixed(2)}% 0 0)`;
+    $("p2CurtainDiv").style.left = `${pct}%`;
+  }
+
+  function renderP2Frame() {
+    if (!st.v2) return;
+    const it = st.pack.part2[st.i2];
+    const { ref, a, b } = st.v2;
+    const isZoom = st.scale2 === "cell";
+    const isCurtain = st.lay2 === "curtain";
+    const is3D = st.lay2 === "3d";
+
+    $("p2GridStage").style.display = isCurtain ? "none" : "grid";
+    $("p2CurtainStage").classList.toggle("show", isCurtain);
+    $("p2ScaleSeg").style.opacity = is3D ? "0.4" : "1";
+    $("p2ScaleSeg").style.pointerEvents = is3D ? "none" : "auto";
+
+    C.renderAxialRibbonSVG($("p2AxialSvg"), $("p2AxialCap"), ref.D, it.z_obs, it.unobserved_zs, st.z2, it.pixel_size_um, it.regime_label);
+    $("p2ZPills").querySelectorAll(".qz-pill").forEach(btn => btn.classList.toggle("active", Number(btn.dataset.z) === st.z2));
+
+    if (isCurtain) {
+      const [lk, rk] = st.pair2.split(":");
+      const mapV = { ref, a, b };
+      const mapN = { ref: "真值参照 3D GT", a: "匿名方案 A", b: "匿名方案 B" };
+      $("p2TagL").textContent = `左：${mapN[lk]}`;
+      $("p2TagR").textContent = `右：${mapN[rk]}`;
+      C.drawXY($("c2CurtainL"), mapV[lk], st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 540, cssH: 540, graySingle: st.gray2, onUpgrade: renderP2Frame });
+      C.drawXY($("c2CurtainR"), mapV[rk], st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 540, cssH: 540, graySingle: st.gray2, onUpgrade: renderP2Frame });
+      C.drawXY($("c2CurtainRefMini"), ref, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { compactBar: true, graySingle: st.gray2, onUpgrade: renderP2Frame });
+      applyCurtainPct(st.pct2);
+      return;
+    }
+
+    [["Ref", ref], ["A", a], ["B", b]].forEach(([k, vol]) => {
+      const wrap = $(`p2Wrap${k}`), cvXY = $(`c2${k}XY`), cvXZ = $(`c2${k}XZ`);
+      wrap.classList.toggle("mode-3d", is3D);
+      if (is3D) {
+        C.drawVolume3D(cvXY, vol, st.yaw2, st.pitch2, it.cohort, st.ch2, st.z2, { graySingle: st.gray2, onUpgrade: renderP2Frame });
+      } else {
+        C.drawXY(cvXY, vol, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, true, it.pixel_size_um, { graySingle: st.gray2, onUpgrade: renderP2Frame });
+      }
+      C.drawOrtho(cvXZ, vol, "xz", st.cy2, st.z2, st.cx2, it.cohort, st.ch2, isZoom, { zObs: it.z_obs, graySingle: st.gray2, cssH: 86 });
+    });
+  }
+
+  async function loadP2(idx) {
+    st.i2 = idx;
+    const it = st.pack.part2[idx];
+    const meta = C.COHORT_META[it.cohort] || C.COHORT_META.cycif;
+    st.t2 = Date.now();
+    st.ch2 = meta.defaultMode;
+    st.gray2 = false;
+    st.yaw2 = 32; st.pitch2 = 34;
+
+    $("p2Cohort").textContent = `${meta.name}`;
+    $("p2Code").textContent = it.item_id;
+    $("p2Idx").textContent = `${idx + 1} / ${st.pack.part2.length}`;
+    $("p2Miss").textContent = "";
+    $("btnP2Prev").disabled = idx === 0;
+    $("btnP2Next").textContent = idx === st.pack.part2.length - 1 ? "完成并提交评估 →" : "下一组 →";
+
+    const rec = st.r2[it.item_id] || {};
+    $("p2PrefBox").querySelectorAll(".opt").forEach(b => b.classList.toggle("sel", rec.pref !== undefined && String(rec.pref) === String(b.dataset.v)));
+
+    const pickCh2 = m => {
+      st.ch2 = m;
+      renderChannelPills($("p2ChPills"), $("p2GrayToggle"), it.cohort, st.ch2, st.gray2, pickCh2);
+      renderP2Frame();
+    };
+    renderChannelPills($("p2ChPills"), $("p2GrayToggle"), it.cohort, st.ch2, st.gray2, pickCh2);
+
+    $("ld2").classList.add("show");
+    try {
+      const [ref, a, b] = await Promise.all([
+        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "gt", seed: it.item_id }, it.ref), st.mode),
+        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "lapri", seed: it.item_id }, it.left), st.mode),
+        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "arssr", seed: it.item_id }, it.right), st.mode),
+      ]);
+      st.v2 = { ref, a, b };
+      st.cx2 = ref.W >> 1; st.cy2 = ref.H >> 1;
+      const unobs = C.getUnobservedZs(ref.D, it.unobserved_zs);
+      st.z2 = it.target_z != null ? it.target_z : unobs[Math.floor(unobs.length / 2)];
+      const zp = $("p2ZPills"); zp.innerHTML = "";
+      unobs.forEach(z => {
+        const btn = document.createElement("button"); btn.type = "button";
+        btn.className = "qz-pill" + (z === st.z2 ? " active" : "");
+        btn.dataset.z = z; btn.textContent = `z*=${z}`;
+        btn.addEventListener("click", () => { st.z2 = z; renderP2Frame(); });
+        zp.appendChild(btn);
+      });
+      renderP2Frame();
+      // Preload next Part 2 triplet silently
+      if (idx + 1 < st.pack.part2.length) {
+        const nxt = st.pack.part2[idx + 1];
+        [nxt.ref, nxt.left, nxt.right].forEach(o => {
+          if (!o || !o.vol_token) return;
+          if (st.mode === "static") C.preloadStaticVolume(o.vol_token, true);
+          else if (st.mode === "server") C.fetchVolumeFromServer(o.vol_token).catch(() => {});
+        });
+      }
+    } finally {
+      $("ld2").classList.remove("show");
+    }
+    updateProgress();
+  }
+
+  $("p2LayoutSeg").addEventListener("click", e => {
+    const b = e.target.closest(".seg-btn"); if (!b) return;
+    $("p2LayoutSeg").querySelectorAll(".seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    st.lay2 = b.dataset.lay;
+    if (st.lay2 === "3d") {
+      const it = st.pack.part2[st.i2];
+      st.r2[it.item_id] = st.r2[it.item_id] || {};
+      st.r2[it.item_id].used_3d = true;
+    }
+    renderP2Frame();
+  });
+  $("p2ScaleSeg").addEventListener("click", e => {
+    const b = e.target.closest(".seg-btn"); if (!b) return;
+    $("p2ScaleSeg").querySelectorAll(".seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    st.scale2 = b.dataset.s;
+    renderP2Frame();
+  });
+  $("p2GrayToggle").addEventListener("click", () => { st.gray2 = !st.gray2; $("p2GrayToggle").classList.toggle("active", st.gray2); renderP2Frame(); });
+  $("p2CurtainPairSeg").addEventListener("click", e => {
+    const b = e.target.closest(".seg-btn"); if (!b) return;
+    $("p2CurtainPairSeg").querySelectorAll(".seg-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    st.pair2 = b.dataset.pair;
+    renderP2Frame();
+  });
+
+  // Curtain drag
+  let dragC = false;
+  const moveC = e => {
+    const r = $("p2CurtainBox").getBoundingClientRect();
+    applyCurtainPct((e.clientX - r.left) / Math.max(1, r.width));
+  };
+  $("p2CurtainBox").addEventListener("pointerdown", e => { dragC = true; try { $("p2CurtainBox").setPointerCapture(e.pointerId); } catch (_) {} moveC(e); });
+  $("p2CurtainBox").addEventListener("pointermove", e => { if (dragC) moveC(e); });
+  $("p2CurtainBox").addEventListener("pointerup", () => { dragC = false; });
+
+  function openP2Lightbox() {
+    if (!st.v2) return;
+    const it = st.pack.part2[st.i2], { ref, a, b } = st.v2, isZoom = st.scale2 === "cell";
+    const meta = C.COHORT_META[it.cohort] || C.COHORT_META.cycif;
+    openLightbox(
+      `${it.item_id} · ${meta.name} · ${isZoom ? "2× 多细胞放大" : "组织级大视野"}`,
+      `严格非输入切面 z* = ${st.z2} · 共享 GT 显示窗宽`,
+      [
+        { title: "真值参照 · Reference 3D GT", draw: c => C.drawXY(c, ref, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2 }) },
+        { title: "匿名方案 A · Option A", draw: c => C.drawXY(c, a, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2 }) },
+        { title: "匿名方案 B · Option B", draw: c => C.drawXY(c, b, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2 }) },
+      ]
+    );
+  }
+  $("p2LbBtn").addEventListener("click", openP2Lightbox);
+  $("c2CurtainRefMini").addEventListener("click", openP2Lightbox);
+
+  // Synced 3D rotation or Lightbox on Part 2 panels
+  let drag3d2 = null;
+  ["c2RefXY", "c2AXY", "c2BXY"].forEach(cid => {
+    const el = $(cid);
+    el.addEventListener("pointerdown", e => {
+      if (!st.v2) return;
+      if (st.lay2 === "3d") {
+        drag3d2 = { x: e.clientX, y: e.clientY, yaw: st.yaw2, pitch: st.pitch2 };
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      } else {
+        openP2Lightbox();
+      }
+    });
+    el.addEventListener("pointermove", e => {
+      if (!drag3d2) return;
+      st.yaw2 = (drag3d2.yaw + (e.clientX - drag3d2.x) * 0.65 + 360) % 360;
+      st.pitch2 = Math.max(-85, Math.min(85, drag3d2.pitch + (e.clientY - drag3d2.y) * 0.55));
+      renderP2Frame();
+    });
+    el.addEventListener("pointerup", () => { drag3d2 = null; });
+  });
+
+  // Synced XZ Z-scrub across all 3 panels
+  let dragXz2 = null;
+  ["c2RefXZ", "c2AXZ", "c2BXZ"].forEach(cid => {
+    const el = $(cid);
+    const scrub = e => {
+      if (!st.v2) return;
+      const p = C.canvasToVolumeOrtho(el, st.v2.ref, e.clientX, e.clientY, "xz", st.cx2, st.scale2 === "cell");
+      st.z2 = p.z;
+      renderP2Frame();
+    };
+    el.addEventListener("pointerdown", e => { dragXz2 = el; try { el.setPointerCapture(e.pointerId); } catch (_) {} scrub(e); });
+    el.addEventListener("pointermove", e => { if (dragXz2 === el) scrub(e); });
+    el.addEventListener("pointerup", () => { dragXz2 = null; });
+  });
+
+  $("p2PrefBox").addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b || !st.pack) return;
+    const it = st.pack.part2[st.i2];
+    const rec = st.r2[it.item_id] = st.r2[it.item_id] || { dwell_ms: 0, used_3d: false };
+    rec.pref = b.dataset.v === "na" ? "na" : Number(b.dataset.v);
+    $("p2PrefBox").querySelectorAll(".opt").forEach(x => x.classList.toggle("sel", x === b));
+    $("p2Miss").textContent = "";
+    updateProgress();
+    syncServer(false);
+  });
+
+  let p2Busy = false;
+  $("btnP2Prev").addEventListener("click", async () => { if (p2Busy || st.i2 <= 0) return; p2Busy = true; try { await loadP2(st.i2 - 1); } finally { p2Busy = false; } });
+  $("btnP2Next").addEventListener("click", async () => {
+    if (p2Busy) return;
+    const it = st.pack.part2[st.i2], rec = st.r2[it.item_id] || {};
+    if (rec.pref === undefined) { $("p2Miss").textContent = "请先选择偏好或「无法判断」"; return; }
+    rec.dwell_ms = (rec.dwell_ms || 0) + (Date.now() - st.t2);
+    p2Busy = true;
+    try {
+      if (st.i2 + 1 < st.pack.part2.length) { syncServer(false); await loadP2(st.i2 + 1); }
+      else { await finishStudy(); }
+    } finally { p2Busy = false; }
+  });
+
+  async function finishStudy() {
+    if (st.timer) { clearInterval(st.timer); st.timer = null; }
+    st.completed = true;
+    const res = await syncServer(true);
+    showPage("pgDone");
+    $("btnGuide").style.display = "none";
+    const dur = `${Math.floor(st.sec / 60)} 分 ${st.sec % 60} 秒`;
+    const dw = $("doneWarn");
+    if (res && res.ok) {
+      $("doneMsg").textContent = `医师编号 ${st.reader.id} 的全部评估记录（耗时 ${dur}）已统一上传保存成功，可直接关闭本页面（也可按需点击下方保留一份本地备份）。`;
+      dw.classList.remove("show");
+      $("btnRetrySync").style.display = "none";
+      $("btnDlJson").className = "btn";
+    } else if (res && res.configured) {
+      $("doneMsg").textContent = `医师编号 ${st.reader.id} 的全部评估记录（耗时 ${dur}）已安全保存在本机浏览器，但云端统一上传暂未成功。`;
+      dw.textContent = "请点击「统一上传到云端」重试，或点击「下载评估结果 (.json)」/「一键复制结果文本」发给研究团队。";
+      dw.classList.add("show");
+      $("btnRetrySync").style.display = "inline-flex";
+      $("btnDlJson").className = "btn btn-pri";
+    } else {
+      $("doneMsg").textContent = `医师编号 ${st.reader.id} 的全部评估已完成（耗时 ${dur}）！${CFG.contactHint || "请点击下方「下载评估结果 (.json)」或「一键复制结果文本」直接发给研究团队即可。"}`;
+      dw.classList.remove("show");
+      $("btnRetrySync").style.display = "none";
+      $("btnDlJson").className = "btn btn-pri";
+    }
+  }
+
+  $("btnRetrySync").addEventListener("click", async () => {
+    const res = await syncServer(true);
+    if (res && res.ok) {
+      $("doneWarn").classList.remove("show");
+      $("btnRetrySync").style.display = "none";
+      $("doneMsg").textContent = `医师编号 ${st.reader.id} 的评估记录已成功统一上传！`;
+    }
+  });
+
+  $("btnDlJson").addEventListener("click", () => C.downloadBlob(JSON.stringify(buildPayload(true), null, 2), `study3d_doctor_${C.sanitizeId(st.reader.id)}.json`, "application/json"));
+  $("btnCopyJson").addEventListener("click", async () => {
+    const txt = JSON.stringify(buildPayload(true));
+    try {
+      await navigator.clipboard.writeText(txt);
+      $("copyToast").textContent = "已复制完整评估结果到剪贴板，可直接粘贴发给研究团队！";
+    } catch (_) {
+      const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); $("copyToast").textContent = "已复制完整评估结果到剪贴板！"; } catch (__) { $("copyToast").textContent = "请直接点击「下载评估结果 (.json)」。"; }
+      ta.remove();
+    }
+  });
+  $("btnDlCsv").addEventListener("click", () => {
+    const p = buildPayload(true), nv = x => x == null ? "" : String(x).replace(/,/g, ";");
+    const rows = ["section,item_id,cohort,sufficiency,diagnosis,confidence,safety,turing,pref_B_minus_A,dwell_ms,used_3d"];
+    p.part1.forEach(r => rows.push(`part1,${nv(r.item_id)},${nv(r.cohort)},${nv(r.sufficiency)},${nv(r.diagnosis)},${nv(r.confidence)},${nv(r.safety)},${nv(r.turing)},,${nv(r.dwell_ms)},${!!r.used_3d}`));
+    p.part2.forEach(r => rows.push(`part2,${nv(r.item_id)},${nv(r.cohort)},,,,,,${nv(r.pref_score_B_minus_A)},${nv(r.dwell_ms)},${!!r.used_3d}`));
+    C.downloadBlob(rows.join("\n"), `study3d_doctor_${C.sanitizeId(st.reader.id)}.csv`, "text/csv;charset=utf-8");
+  });
+
+  $("btnGuide").addEventListener("click", () => $("guidePop").classList.toggle("show"));
+
+  // ==================== Startup & Server Connection ====================
+  function buildOfflinePack(rid) {
+    const cohorts = ["tripath", "cycif", "cycif_clin", "imc", "f40x_ood", "mouse108"];
+    const p1 = cohorts.map((coh, i) => ({ item_id: `MD1-OFF${i + 1}`, cohort: coh, target_z: 23, unobserved_zs: [5, 14, 23, 33, 42], arm: i % 2 === 0 ? "gt" : "lapri", pixel_size_um: 0.5 }));
+    const p2 = cohorts.slice(0, 3).map((coh, i) => ({ item_id: `MD2-OFF${i + 1}`, cohort: coh, target_z: 23, unobserved_zs: [5, 14, 23, 33, 42], ref: { arm: "gt" }, left: { arm: "lapri" }, right: { arm: "arssr" }, pixel_size_um: 0.5 }));
+    return { pack_id: "offline_preview", edition: ED, is_demo: true, part1: p1, part2: p2 };
+  }
+
+  async function checkProgress() {
+    const rid = C.sanitizeId($("inId").value);
+    $("resBox").classList.remove("show"); $("warnBox").classList.remove("show"); st.pendingResume = null;
+    if (!rid) return;
+    let best = null;
+    try {
+      const ls = localStorage.getItem(`study3d_${ED}_${rid}`) || localStorage.getItem(`lapri_${ED}_${rid}`);
+      if (ls) best = JSON.parse(ls);
+    } catch (_) {}
+    if (st.mode === "server") {
+      try {
+        const d = await (await fetch(`${C.API_BASE}/api/progress?edition=${ED}&reader_id=${encodeURIComponent(rid)}`, { cache: "no-store" })).json();
+        const sub = d.payload || d.submission;
+        if ((d.found || d.exists) && sub) {
+          if (!best || (sub.save_seq || 0) >= (best.save_seq || 0)) best = sub;
+        }
+      } catch (_) {}
+    }
+    if (!best) return;
+    if (st.serverPackId && best.pack_id && best.pack_id !== st.serverPackId) return;
+    if (best.completed) {
+      $("warnMsg").textContent = `编号 ${rid} 已完成并提交过评估；如需重新评估请更换新编号（如 ${rid}_2）。`;
+      $("warnBox").classList.add("show");
+      return;
+    }
+    const cnt = (best.part1 || []).filter(r => r.sufficiency && r.diagnosis && r.confidence && r.safety && r.turing).length
+      + (best.part2 || []).filter(r => r.pref_score_B_minus_A !== null && r.pref_score_B_minus_A !== undefined).length;
+    if (cnt > 0) {
+      st.pendingResume = best;
+      $("resMsg").textContent = `检测到编号 ${rid} 上次已完成 ${cnt} 题，可直接接着上次进度继续评估。`;
+      $("resBox").classList.add("show");
+    }
+  }
+
+  let debT = null;
+  $("inId").addEventListener("input", () => { clearTimeout(debT); debT = setTimeout(checkProgress, 240); });
+
+  async function beginSession(resumeSub = null) {
+    const rid = C.sanitizeId(resumeSub ? resumeSub.reader.id : $("inId").value);
+    if (!rid) { $("warnMsg").textContent = "请先填写您的匿名医师编号（如 MD01）。"; $("warnBox").classList.add("show"); return; }
+    st.reader = resumeSub ? resumeSub.reader : { id: rid, role: $("inRole").value, years: Number($("inYears").value) || 0, spec: $("inSpec").value };
+    st.startedAt = (resumeSub && resumeSub.started_at) || new Date().toISOString();
+    st.sec = (resumeSub && resumeSub.elapsed_sec) || 0;
+    st.saveSeq = (resumeSub && resumeSub.save_seq) || 0;
+    st.r1 = {}; st.r2 = {};
+
+    if (st.mode === "static" && st.manifest) {
+      st.pack = C.buildStaticSchedule(st.manifest, ED, rid);
+    } else if (st.mode === "server") {
+      const resp = await fetch(`${C.API_BASE}/api/config?edition=${ED}&reader_id=${encodeURIComponent(rid)}&preset=${encodeURIComponent(st.preset)}`);
+      if (!resp.ok) { $("warnMsg").textContent = `服务端返回错误 HTTP ${resp.status}`; $("warnBox").classList.add("show"); return; }
+      st.pack = await resp.json();
+    } else {
+      st.pack = buildOfflinePack(rid);
+    }
+
+    if (resumeSub && resumeSub.pack_id === st.pack.pack_id) {
+      (resumeSub.part1 || []).forEach(r => { if (r.sufficiency || r.diagnosis || r.confidence || r.safety || r.turing || r.used_3d) st.r1[r.item_id] = { sufficiency: r.sufficiency, diagnosis: r.diagnosis, confidence: r.confidence, safety: r.safety, turing: r.turing, dwell_ms: r.dwell_ms || 0, used_3d: !!r.used_3d }; });
+      (resumeSub.part2 || []).forEach(r => { if (r.pref_score_B_minus_A !== null && r.pref_score_B_minus_A !== undefined) st.r2[r.item_id] = { pref: r.pref_score_B_minus_A, dwell_ms: r.dwell_ms || 0, used_3d: !!r.used_3d }; });
+    }
+
+    $("btnGuide").style.display = "inline-flex";
+    startTimer();
+    const next1 = st.pack.part1.findIndex(it => !done1(st.r1[it.item_id]));
+    if (next1 >= 0) { showPage("pgP1"); await loadP1(next1); }
+    else if (st.pack.part2 && st.pack.part2.length > 0) {
+      const next2 = st.pack.part2.findIndex(it => !st.r2[it.item_id] || st.r2[it.item_id].pref === undefined);
+      showPage("pgP2"); await loadP2(next2 >= 0 ? next2 : 0);
+    } else { await finishStudy(); }
+  }
+
+  $("btnStart").addEventListener("click", () => beginSession(null));
+  $("btnResume").addEventListener("click", () => { if (st.pendingResume) beginSession(st.pendingResume); });
+
+  window.addEventListener("resize", () => {
+    if ($("pgSetup").classList.contains("active")) drawCalibration();
+    else if ($("pgP1").classList.contains("active")) renderP1Frame();
+    else if ($("pgP2").classList.contains("active")) renderP2Frame();
+  });
+
+  async function init() {
+    let loaded = false;
+    // 1. Static Progressive Mode (GitHub Pages / EdgeOne / Cloudflare Pages)
+    if (CFG.staticMode !== false) {
+      try {
+        const mf = await C.loadStaticManifest("./pack_manifest.json");
+        st.mode = "static";
+        st.manifest = mf;
+        st.serverPackId = mf.pack_id || null;
+        $("stxt").textContent = "极速静态就绪";
+        $("stxt").className = "pill ok";
+        $("srvInfo").textContent = `已就绪（${mf.n_rois} 块真实大视野三维组织 · 首帧秒开渐进流 · GT-Locked LUT）`;
+        await loadCalibration(mf.calibration || null);
+        loaded = true;
+      } catch (_) {}
+    }
+    // 2. Live Python Server Mode (server.py)
+    if (!loaded) {
+      try {
+        const r = await fetch(`${C.API_BASE}/api/health?edition=${ED}`, { cache: "no-store" });
+        if (!r.ok) throw new Error();
+        const h = await r.json();
+        st.mode = "server";
+        st.serverPackId = h.pack_id || null;
+        $("stxt").textContent = h.is_demo ? "演示服务已连" : "真实数据已连";
+        $("stxt").className = "pill ok";
+        $("srvInfo").textContent = `已连接服务器数据包 (${h.pack_id}) · ${h.n_rois} 块真实大视野三维组织 · GT-Locked LUT 无损流式传输`;
+        await loadCalibration(h.calibration || null);
+        loaded = true;
+      } catch (_) {}
+    }
+    // 3. Offline Fallback Preview
+    if (!loaded) {
+      st.mode = "offline";
+      $("stxt").textContent = "离线预览模式";
+      $("stxt").className = "pill warn";
+      $("srvInfo").textContent = "当前为本地离线预览模式（请通过网页链接或启动本地静态服务打开）";
+      await loadCalibration(null);
+    }
+    await checkProgress();
+  }
+  init();
+})();
+</script>
+</body>
+</html>

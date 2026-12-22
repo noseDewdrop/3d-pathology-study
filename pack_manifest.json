@@ -1,0 +1,702 @@
+{
+  "schema_version": "static_progressive_v1",
+  "pack_id": "study_3dpath_20261221",
+  "is_demo": false,
+  "n_rois": 10,
+  "calibration": {
+    "low": {
+      "vol_token": "s_calib_low",
+      "cohort": "tripath",
+      "target_z": 23,
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "fast_only": true
+    },
+    "mid": {
+      "vol_token": "s_calib_mid",
+      "cohort": "tripath",
+      "target_z": 23,
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "fast_only": true
+    },
+    "high": {
+      "vol_token": "s_calib_high",
+      "cohort": "tripath",
+      "target_z": 23,
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "fast_only": true
+    }
+  },
+  "rois": [
+    {
+      "slot_id": "slot_01",
+      "cohort": "tripath",
+      "target_z": 23,
+      "unobserved_zs": [
+        5,
+        14,
+        23,
+        33,
+        42
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_6511c7708e8652",
+        "s_e7c307321697a6",
+        "s_20cdaec6081f59"
+      ],
+      "public_tokens": [
+        "s_7c04ce91ab5ea2",
+        "s_6511c7708e8652",
+        "s_e7c307321697a6",
+        "s_20cdaec6081f59"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_f46c04323c",
+          "ref_token": "s_20cdaec6081f59",
+          "cand_tokens": [
+            "s_e7c307321697a6",
+            "s_6511c7708e8652"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_f46c04323c",
+          "ref_token": "s_20cdaec6081f59",
+          "cand_tokens": [
+            "s_e7c307321697a6",
+            "s_6511c7708e8652"
+          ]
+        },
+        {
+          "pair_id": "p_4a92322c80",
+          "ref_token": "s_20cdaec6081f59",
+          "cand_tokens": [
+            "s_7c04ce91ab5ea2",
+            "s_e7c307321697a6"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.5,
+      "z_obs": [
+        0.0,
+        9.4,
+        18.8,
+        28.2,
+        37.6,
+        47.0
+      ],
+      "regime_label": "8× 稀疏 (M=6, σ=2.5)"
+    },
+    {
+      "slot_id": "slot_02",
+      "cohort": "tripath",
+      "target_z": 12,
+      "unobserved_zs": [
+        12,
+        35
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_9ee3da7a34258b",
+        "s_78efdf24779f4c",
+        "s_3823f82d7e61d0"
+      ],
+      "public_tokens": [
+        "s_9ee3da7a34258b",
+        "s_3823f82d7e61d0",
+        "s_1387dce0c4dd00",
+        "s_78efdf24779f4c"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_c16cbdb35a",
+          "ref_token": "s_78efdf24779f4c",
+          "cand_tokens": [
+            "s_3823f82d7e61d0",
+            "s_9ee3da7a34258b"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_c16cbdb35a",
+          "ref_token": "s_78efdf24779f4c",
+          "cand_tokens": [
+            "s_9ee3da7a34258b",
+            "s_3823f82d7e61d0"
+          ]
+        },
+        {
+          "pair_id": "p_8349c1b467",
+          "ref_token": "s_78efdf24779f4c",
+          "cand_tokens": [
+            "s_9ee3da7a34258b",
+            "s_1387dce0c4dd00"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.5,
+      "z_obs": [
+        0.0,
+        23.5,
+        47.0
+      ],
+      "regime_label": "16× 极端稀疏 (M=3, σ=3.0)"
+    },
+    {
+      "slot_id": "slot_03",
+      "cohort": "imc",
+      "target_z": 23,
+      "unobserved_zs": [
+        5,
+        14,
+        23,
+        33,
+        42
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_14c9103a23ea49",
+        "s_eae50dbe32cba0",
+        "s_bc0fd77910b26a"
+      ],
+      "public_tokens": [
+        "s_bc0fd77910b26a",
+        "s_8495be12418d7b",
+        "s_eae50dbe32cba0",
+        "s_14c9103a23ea49"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_d702b9b863",
+          "ref_token": "s_bc0fd77910b26a",
+          "cand_tokens": [
+            "s_eae50dbe32cba0",
+            "s_14c9103a23ea49"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_d702b9b863",
+          "ref_token": "s_bc0fd77910b26a",
+          "cand_tokens": [
+            "s_eae50dbe32cba0",
+            "s_14c9103a23ea49"
+          ]
+        },
+        {
+          "pair_id": "p_cc316ebcd3",
+          "ref_token": "s_bc0fd77910b26a",
+          "cand_tokens": [
+            "s_14c9103a23ea49",
+            "s_8495be12418d7b"
+          ]
+        }
+      ],
+      "pixel_size_um": 1.0,
+      "z_obs": [
+        0.0,
+        9.4,
+        18.8,
+        28.2,
+        37.6,
+        47.0
+      ],
+      "regime_label": "8× 稀疏 (M=6, σ=2.5)"
+    },
+    {
+      "slot_id": "slot_04",
+      "cohort": "imc",
+      "target_z": 12,
+      "unobserved_zs": [
+        12,
+        35
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_bd1ac64ee95ba7",
+        "s_5b19c652c0e530",
+        "s_d8a18a636edff5"
+      ],
+      "public_tokens": [
+        "s_d8a18a636edff5",
+        "s_bd1ac64ee95ba7",
+        "s_5b19c652c0e530",
+        "s_df5376229aa374"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_78c0f0396c",
+          "ref_token": "s_d8a18a636edff5",
+          "cand_tokens": [
+            "s_bd1ac64ee95ba7",
+            "s_5b19c652c0e530"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_78c0f0396c",
+          "ref_token": "s_d8a18a636edff5",
+          "cand_tokens": [
+            "s_bd1ac64ee95ba7",
+            "s_5b19c652c0e530"
+          ]
+        },
+        {
+          "pair_id": "p_7696533dcc",
+          "ref_token": "s_d8a18a636edff5",
+          "cand_tokens": [
+            "s_df5376229aa374",
+            "s_bd1ac64ee95ba7"
+          ]
+        }
+      ],
+      "pixel_size_um": 1.0,
+      "z_obs": [
+        0.0,
+        23.5,
+        47.0
+      ],
+      "regime_label": "16× 极端稀疏 (M=3, σ=3.0)"
+    },
+    {
+      "slot_id": "slot_05",
+      "cohort": "cycif",
+      "target_z": 23,
+      "unobserved_zs": [
+        5,
+        14,
+        23,
+        33,
+        42
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_dd4754ced780e8",
+        "s_ce0c177a24f085",
+        "s_6f9e1822f0cb06"
+      ],
+      "public_tokens": [
+        "s_dd4754ced780e8",
+        "s_6f9e1822f0cb06",
+        "s_8c0e3b98e7acf8",
+        "s_ce0c177a24f085"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_1b3ead2d4d",
+          "ref_token": "s_dd4754ced780e8",
+          "cand_tokens": [
+            "s_6f9e1822f0cb06",
+            "s_ce0c177a24f085"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_1b3ead2d4d",
+          "ref_token": "s_dd4754ced780e8",
+          "cand_tokens": [
+            "s_6f9e1822f0cb06",
+            "s_ce0c177a24f085"
+          ]
+        },
+        {
+          "pair_id": "p_a297fa886d",
+          "ref_token": "s_dd4754ced780e8",
+          "cand_tokens": [
+            "s_8c0e3b98e7acf8",
+            "s_ce0c177a24f085"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.28,
+      "z_obs": [
+        0.0,
+        9.4,
+        18.8,
+        28.2,
+        37.6,
+        47.0
+      ],
+      "regime_label": "8× 稀疏 (M=6, σ=2.5)"
+    },
+    {
+      "slot_id": "slot_06",
+      "cohort": "cycif",
+      "target_z": 12,
+      "unobserved_zs": [
+        12,
+        35
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_0af8fadfcfcac6",
+        "s_405f76d1448243",
+        "s_5e5691b46f7106"
+      ],
+      "public_tokens": [
+        "s_0af8fadfcfcac6",
+        "s_b420a43aba82c5",
+        "s_5e5691b46f7106",
+        "s_405f76d1448243"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_e00a2ebf99",
+          "ref_token": "s_0af8fadfcfcac6",
+          "cand_tokens": [
+            "s_5e5691b46f7106",
+            "s_405f76d1448243"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_e00a2ebf99",
+          "ref_token": "s_0af8fadfcfcac6",
+          "cand_tokens": [
+            "s_405f76d1448243",
+            "s_5e5691b46f7106"
+          ]
+        },
+        {
+          "pair_id": "p_750d234446",
+          "ref_token": "s_0af8fadfcfcac6",
+          "cand_tokens": [
+            "s_405f76d1448243",
+            "s_b420a43aba82c5"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.28,
+      "z_obs": [
+        0.0,
+        23.5,
+        47.0
+      ],
+      "regime_label": "16× 极端稀疏 (M=3, σ=3.0)"
+    },
+    {
+      "slot_id": "slot_07",
+      "cohort": "cycif_clin",
+      "target_z": 23,
+      "unobserved_zs": [
+        5,
+        14,
+        23,
+        33,
+        42
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_98f1af669e7708",
+        "s_ade9df7ba4c970",
+        "s_108ad210deff49"
+      ],
+      "public_tokens": [
+        "s_0d9a1caeca0385",
+        "s_108ad210deff49",
+        "s_ade9df7ba4c970",
+        "s_98f1af669e7708"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_9a536e25c9",
+          "ref_token": "s_98f1af669e7708",
+          "cand_tokens": [
+            "s_108ad210deff49",
+            "s_ade9df7ba4c970"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_9a536e25c9",
+          "ref_token": "s_98f1af669e7708",
+          "cand_tokens": [
+            "s_ade9df7ba4c970",
+            "s_108ad210deff49"
+          ]
+        },
+        {
+          "pair_id": "p_4c734c525d",
+          "ref_token": "s_98f1af669e7708",
+          "cand_tokens": [
+            "s_0d9a1caeca0385",
+            "s_108ad210deff49"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.28,
+      "z_obs": [
+        0.0,
+        9.4,
+        18.8,
+        28.2,
+        37.6,
+        47.0
+      ],
+      "regime_label": "8× 稀疏 + 临床错位 ±2.5px"
+    },
+    {
+      "slot_id": "slot_08",
+      "cohort": "cycif_clin",
+      "target_z": 23,
+      "unobserved_zs": [
+        11,
+        23,
+        36
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_c1816fd1196ac6",
+        "s_44b8dc15ddb076",
+        "s_467983ec4422bf"
+      ],
+      "public_tokens": [
+        "s_44b8dc15ddb076",
+        "s_d36b60effad76c",
+        "s_c1816fd1196ac6",
+        "s_467983ec4422bf"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_342c5597f4",
+          "ref_token": "s_44b8dc15ddb076",
+          "cand_tokens": [
+            "s_467983ec4422bf",
+            "s_c1816fd1196ac6"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_342c5597f4",
+          "ref_token": "s_44b8dc15ddb076",
+          "cand_tokens": [
+            "s_467983ec4422bf",
+            "s_c1816fd1196ac6"
+          ]
+        },
+        {
+          "pair_id": "p_db1c86b1b9",
+          "ref_token": "s_44b8dc15ddb076",
+          "cand_tokens": [
+            "s_d36b60effad76c",
+            "s_c1816fd1196ac6"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.28,
+      "z_obs": [
+        0.0,
+        4.3,
+        8.5,
+        12.8,
+        17.1,
+        21.4,
+        25.6,
+        29.9,
+        34.2,
+        38.5,
+        42.7,
+        47.0
+      ],
+      "regime_label": "临床交错单染 (IL_M12, 每层单通道)"
+    },
+    {
+      "slot_id": "slot_09",
+      "cohort": "f40x_ood",
+      "target_z": 23,
+      "unobserved_zs": [
+        5,
+        14,
+        23,
+        33,
+        42
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_bdcd34fe44cacf",
+        "s_9c65612c2d8339",
+        "s_fd71b1fece3e52"
+      ],
+      "public_tokens": [
+        "s_bdcd34fe44cacf",
+        "s_9c65612c2d8339",
+        "s_fd71b1fece3e52",
+        "s_60b485c7b93d76"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_f02bb83e4c",
+          "ref_token": "s_fd71b1fece3e52",
+          "cand_tokens": [
+            "s_bdcd34fe44cacf",
+            "s_9c65612c2d8339"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_f02bb83e4c",
+          "ref_token": "s_fd71b1fece3e52",
+          "cand_tokens": [
+            "s_bdcd34fe44cacf",
+            "s_9c65612c2d8339"
+          ]
+        },
+        {
+          "pair_id": "p_7990e0cd0c",
+          "ref_token": "s_fd71b1fece3e52",
+          "cand_tokens": [
+            "s_9c65612c2d8339",
+            "s_60b485c7b93d76"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.325,
+      "z_obs": [
+        0.0,
+        9.4,
+        18.8,
+        28.2,
+        37.6,
+        47.0
+      ],
+      "regime_label": "8× 稀疏 (M=6, σ=2.5)"
+    },
+    {
+      "slot_id": "slot_10",
+      "cohort": "mouse108",
+      "target_z": 23,
+      "unobserved_zs": [
+        5,
+        14,
+        23,
+        33,
+        42
+      ],
+      "shape": [
+        3,
+        48,
+        256,
+        256
+      ],
+      "doctor_tokens": [
+        "s_cfd2e7328aaea5",
+        "s_e5731fb9e7dc08",
+        "s_2ae5509f6bdaef"
+      ],
+      "public_tokens": [
+        "s_1828b8eeb4c82f",
+        "s_2ae5509f6bdaef",
+        "s_cfd2e7328aaea5",
+        "s_e5731fb9e7dc08"
+      ],
+      "doctor_pairs": [
+        {
+          "pair_id": "p_48b6f975a0",
+          "ref_token": "s_2ae5509f6bdaef",
+          "cand_tokens": [
+            "s_cfd2e7328aaea5",
+            "s_e5731fb9e7dc08"
+          ]
+        }
+      ],
+      "public_pairs": [
+        {
+          "pair_id": "p_48b6f975a0",
+          "ref_token": "s_2ae5509f6bdaef",
+          "cand_tokens": [
+            "s_e5731fb9e7dc08",
+            "s_cfd2e7328aaea5"
+          ]
+        },
+        {
+          "pair_id": "p_d294e90ec8",
+          "ref_token": "s_2ae5509f6bdaef",
+          "cand_tokens": [
+            "s_e5731fb9e7dc08",
+            "s_1828b8eeb4c82f"
+          ]
+        }
+      ],
+      "pixel_size_um": 0.5,
+      "z_obs": [
+        0.0,
+        9.4,
+        18.8,
+        28.2,
+        37.6,
+        47.0
+      ],
+      "regime_label": "8× 稀疏跨物种 (M=6, σ=2.5)"
+    }
+  ]
+}
