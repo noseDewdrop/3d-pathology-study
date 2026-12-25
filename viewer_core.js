@@ -795,7 +795,7 @@ window.LaPriCore = (function () {
         const diff = Math.abs(k - cPos);
         if (diff < bestDiff) { bestDiff = diff; bestK = k; }
       }
-      if (bestK !== null && (bestDiff <= 22 || !volObj.proxy3d)) {
+      if (bestK !== null) {
         const plane = planeMap.get(bestK), plSize = D * span;
         const sc = getScratch("ortho", span, D), dst = sc.img.data;
         for (let i = 0; i < plSize; i++) {
