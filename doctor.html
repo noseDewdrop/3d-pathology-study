@@ -627,7 +627,7 @@
           <div class="xz-head">
             <div>
               <div class="xz-title" id="p1OrthoTitle">正交 XZ 深度剖面（查 Z 轴连续性与重影）</div>
-              <div class="xz-sub">纵轴 z = 0…47 · 右侧白刻线 = 观测输入层 · 蓝虚线 = 当前非输入层 z*（上下拖拽可扫层）</div>
+              <div class="xz-sub">纵轴 z = 0…47 · 橙线 = 观测输入层 z_obs · 蓝虚线 = 当前非输入层 z*（上下滑动在高清非输入层间切换）</div>
             </div>
             <div class="seg-wrap" id="p1OrthoSeg">
               <button class="seg-btn active" data-ax="xz" type="button">XZ</button>
@@ -1028,9 +1028,10 @@
     const mode = (C.COHORT_META[cohort] || C.COHORT_META.tripath).defaultMode;
     const idsXY = ["calLoXY", "calMdXY", "calHiXY"];
     const idsXZ = ["calLoXZ", "calMdXZ", "calHiXZ"];
+    const calZObs = [[0, 23.5, 47.0], [0, 9.4, 18.8, 28.2, 37.6, 47.0], [0, 9.4, 18.8, 28.2, 37.6, 47.0]];
     vols.forEach((v, i) => {
       C.drawXY($(idsXY[i]), v, z, v.W >> 1, v.H >> 1, cohort, mode, zoom, false, 0.50, { compactBar: true });
-      C.drawOrtho($(idsXZ[i]), v, "xz", v.H >> 1, z, v.W >> 1, cohort, mode, zoom, { cssH: 74, showVertLine: false });
+      C.drawOrtho($(idsXZ[i]), v, "xz", v.H >> 1, z, v.W >> 1, cohort, mode, zoom, { cssH: 74, showVertLine: false, zObs: calZObs[i], hideLegend: true });
     });
   }
 
@@ -1111,7 +1112,7 @@
 
     if (is3D) {
       $("p1StageBadge").textContent = `3D 立体渲染 · 偏航 ${Math.round(st.yaw1)}° 俯仰 ${Math.round(st.pitch1)}°`;
-      C.drawVolume3D($("c1Main"), v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { graySingle: st.gray1, highRes: true, onUpgrade: renderP1Frame });
+      C.drawVolume3D($("c1Main"), v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { graySingle: st.gray1, highRes: true, zObs: it.z_obs, onUpgrade: renderP1Frame });
     } else {
       $("p1StageBadge").textContent = `${isZoom ? "2× 多细胞放大" : "组织级大视野"} · 非输入层 z* = ${st.z1}`;
       C.drawXY($("c1Main"), v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, isZoom, true, it.pixel_size_um, { graySingle: st.gray1, onUpgrade: renderP1Frame });
@@ -1257,7 +1258,7 @@
       [
         { title: "组织级大视野 (Tissue FOV)", draw: c => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, false, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1 }) },
         { title: "2× 多细胞局部放大 (Detail)", draw: c => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, true, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1 }) },
-        { title: "3D 立体体渲染 (Volumetric)", draw: c => C.drawVolume3D(c, v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { cssW: 360, cssH: 360, graySingle: st.gray1, highRes: true }) },
+        { title: "3D 立体体渲染 (Volumetric)", draw: c => C.drawVolume3D(c, v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { cssW: 360, cssH: 360, graySingle: st.gray1, highRes: true, zObs: it.z_obs }) },
       ]
     );
   }
@@ -1282,12 +1283,19 @@
   });
   $("c1Main").addEventListener("pointerup", () => { drag3d1 = null; });
 
-  // Orthogonal XZ/YZ Scrub
+  // Orthogonal XZ/YZ Scrub — snaps cleanly to strictly non-input high-res z* planes (never lands on z_obs!)
   let dragO1 = false;
+  const snapNonInputZ = (rawZ, D, unobsList) => {
+    const unobs = C.getUnobservedZs(D, unobsList);
+    let best = unobs[0], bestD = Infinity;
+    for (const zq of unobs) { const d = Math.abs(zq - rawZ); if (d < bestD) { bestD = d; best = zq; } }
+    return best;
+  };
   const scrubO1 = e => {
     if (!st.v1) return;
+    const it = st.pack.part1[st.i1];
     const p = C.canvasToVolumeOrtho($("c1Ortho"), st.v1, e.clientX, e.clientY, st.ortho1, st.ortho1 === "xz" ? st.cx1 : st.cy1, st.view1 === "cell");
-    st.z1 = p.z;
+    st.z1 = snapNonInputZ(p.z, st.v1.D, it.unobserved_zs);
     if (st.view1 !== "cell") { if (st.ortho1 === "xz") st.cx1 = p.u; else st.cy1 = p.u; }
     renderP1Frame();
   };
@@ -1369,11 +1377,11 @@
       const wrap = $(`p2Wrap${k}`), cvXY = $(`c2${k}XY`), cvXZ = $(`c2${k}XZ`);
       wrap.classList.toggle("mode-3d", is3D);
       if (is3D) {
-        C.drawVolume3D(cvXY, vol, st.yaw2, st.pitch2, it.cohort, st.ch2, st.z2, { graySingle: st.gray2, onUpgrade: renderP2Frame });
+        C.drawVolume3D(cvXY, vol, st.yaw2, st.pitch2, it.cohort, st.ch2, st.z2, { graySingle: st.gray2, zObs: it.z_obs, onUpgrade: renderP2Frame });
       } else {
         C.drawXY(cvXY, vol, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, true, it.pixel_size_um, { graySingle: st.gray2, onUpgrade: renderP2Frame });
       }
-      C.drawOrtho(cvXZ, vol, "xz", st.cy2, st.z2, st.cx2, it.cohort, st.ch2, isZoom, { zObs: it.z_obs, graySingle: st.gray2, cssH: 86 });
+      C.drawOrtho(cvXZ, vol, "xz", st.cy2, st.z2, st.cx2, it.cohort, st.ch2, isZoom, { zObs: it.z_obs, graySingle: st.gray2, cssH: 86, hideLegend: k !== "Ref" });
     });
   }
 
@@ -1516,14 +1524,15 @@
     el.addEventListener("pointerup", () => { drag3d2 = null; });
   });
 
-  // Synced XZ Z-scrub across all 3 panels
+  // Synced XZ Z-scrub across all 3 panels (snaps to strictly non-input z*)
   let dragXz2 = null;
   ["c2RefXZ", "c2AXZ", "c2BXZ"].forEach(cid => {
     const el = $(cid);
     const scrub = e => {
       if (!st.v2) return;
+      const it = st.pack.part2[st.i2];
       const p = C.canvasToVolumeOrtho(el, st.v2.ref, e.clientX, e.clientY, "xz", st.cx2, st.scale2 === "cell");
-      st.z2 = p.z;
+      st.z2 = snapNonInputZ(p.z, st.v2.ref.D, it.unobserved_zs);
       renderP2Frame();
     };
     el.addEventListener("pointerdown", e => { dragXz2 = el; try { el.setPointerCapture(e.pointerId); } catch (_) {} scrub(e); });
@@ -1619,7 +1628,7 @@
   const TOUR_P1 = [
     { target: "#p1Frame", title: "点击虚线框放大 · 点图看全屏灯箱", body: "画面中央虚线框点一下即可进入「2× 多细胞局部放大」；点击图像其他位置或右上角「高清灯箱」可全屏三联细看。", en: "Tap the dashed ROI box for 2× zoom; tap elsewhere for the 3-pane High-Res Lightbox." },
     { target: ".qual-controls-bar", title: "切换 2D / 3D 旋转与多通道 / 虚拟 H&E", body: "可随时切换「组织全貌 / 2× 放大 / 3D 立体旋转」（3D 下按住图像可 360° 拖拽旋转）；下方按钮支持虚拟 H&E 与各单通道/灰度切换。", en: "Switch Tissue / 2× Zoom / rotatable 3D Cube, plus Virtual H&E and single-channel grayscale." },
-    { target: "#p1OrthoBox", title: "按住上下滑动连续扫层（查 Z 轴重影）", body: "按住此正交 XZ/YZ 纵切图上下滑动可连续浏览不同深度；右侧白刻线是输入层位置，蓝虚线是当前查看的非输入层 z*。", en: "Drag vertically on XZ/YZ to scrub depth; white ticks = input planes, blue dashed line = non-input z*." },
+    { target: "#p1OrthoBox", title: "按住上下滑动切非输入层（橙线=输入层）", body: "橙色横线标出所有观测输入层位置，蓝虚线是当前评估的非输入切面 z*；按住上下滑动可在各高清非输入层间切换，重点看两条橙线之间有无重影断层。", en: "Orange lines mark observed input planes; blue dashed line is the non-input z*. Drag vertically to switch between non-input slices." },
     { target: ".score-panel", title: "右侧轻松打分 · 拿不准直接选「无法判断」", body: "评估完成后点「下一例」自动预加载；所有题目均提供「无法判断 / 无法分辨」，无需硬猜！顶部「? 新手教程」随时可重看。", en: "Rate on the right; use 'N/A / Unsure' whenever uncertain. Replay this guide anytime from the top bar." },
   ];
   const TOUR_P2 = [

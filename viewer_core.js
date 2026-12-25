@@ -841,30 +841,75 @@ window.LaPriCore = (function () {
       ctx.drawImage(srcCanvas, 0, 0, canvas.width, canvas.height);
     }
 
-    // White observation ticks on right edge (exact LaPri_Comparison_Showcase.html style!)
+    // Unified Amber-Orange input-layer markers (z_obs) — high-contrast on BOTH brightfield H&E and dark fluorescence!
     const zObs = getObservedZs(D, opts.zObs);
+    const isLight = (mode === "he");
     ctx.save();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
-    ctx.lineWidth = 1.6 * dpr;
     for (const zo of zObs) {
       const y = ((zo + 0.5) / D) * canvas.height;
+      // Subtle full-width reference hairline across XZ/YZ so input planes are unmistakably marked
+      ctx.strokeStyle = isLight ? "rgba(217, 119, 6, 0.42)" : "rgba(255, 159, 10, 0.38)";
+      ctx.lineWidth = 1.0 * dpr;
+      ctx.setLineDash([]);
       ctx.beginPath();
-      ctx.moveTo(canvas.width - 8 * dpr, y);
+      ctx.moveTo(0, y);
       ctx.lineTo(canvas.width, y);
       ctx.stroke();
+      // Bold solid amber ticks on BOTH left and right edges
+      ctx.strokeStyle = isLight ? "#D97706" : "#FF9F0A";
+      ctx.lineWidth = 2.4 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, y); ctx.lineTo(10 * dpr, y);
+      ctx.moveTo(canvas.width - 10 * dpr, y); ctx.lineTo(canvas.width, y);
+      ctx.stroke();
     }
-    // Apple Blue dashed line at strictly non-input z*
+    // Bold Apple Blue dashed line at strictly non-input z*
     const py = ((curZ + 0.5) / D) * canvas.height;
-    ctx.strokeStyle = "rgba(41, 151, 255, 0.95)";
-    ctx.lineWidth = 1.45 * dpr;
-    ctx.setLineDash([4 * dpr, 3 * dpr]);
+    ctx.strokeStyle = isLight ? "#0071E3" : "#2997FF";
+    ctx.lineWidth = 1.75 * dpr;
+    ctx.setLineDash([5 * dpr, 3 * dpr]);
     ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(canvas.width, py); ctx.stroke();
 
     if (opts.showVertLine !== false) {
       const px = uNorm * canvas.width;
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.setLineDash([]);
+      ctx.strokeStyle = isLight ? "rgba(29, 29, 31, 0.28)" : "rgba(255, 255, 255, 0.35)";
       ctx.lineWidth = 1.0 * dpr;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, canvas.height); ctx.stroke();
+    }
+
+    // Crisp micro-legend pill in top-left of XZ/YZ strip
+    if (!opts.hideLegend && canvas.width >= 210 * dpr) {
+      ctx.setLineDash([]);
+      const compact = canvas.width < 320 * dpr;
+      const lx = 7 * dpr, ly = 6 * dpr;
+      const fs = (compact ? 9.5 : 10.5) * dpr;
+      ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+      const txt1 = compact ? "输入层" : "输入层 z_obs";
+      const txt2 = compact ? "非输入 z*" : "当前非输入 z*";
+      const w1 = ctx.measureText(txt1).width, w2 = ctx.measureText(txt2).width;
+      const padH = 7 * dpr, boxH = 18 * dpr;
+      const boxW = padH + 14 * dpr + w1 + 10 * dpr + 14 * dpr + w2 + padH;
+      ctx.fillStyle = "rgba(12, 13, 18, 0.72)";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(lx, ly, boxW, boxH, 9 * dpr);
+      else ctx.rect(lx, ly, boxW, boxH);
+      ctx.fill();
+      let cxL = lx + padH;
+      const midY = ly + boxH * 0.5;
+      // Orange solid swatch
+      ctx.strokeStyle = "#FF9F0A"; ctx.lineWidth = 2.0 * dpr;
+      ctx.beginPath(); ctx.moveTo(cxL, midY); ctx.lineTo(cxL + 10 * dpr, midY); ctx.stroke();
+      cxL += 14 * dpr;
+      ctx.fillStyle = "#F5F5F7"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(txt1, cxL, midY + 0.5 * dpr);
+      cxL += w1 + 10 * dpr;
+      // Blue dashed swatch
+      ctx.strokeStyle = "#2997FF"; ctx.lineWidth = 1.8 * dpr; ctx.setLineDash([3 * dpr, 2 * dpr]);
+      ctx.beginPath(); ctx.moveTo(cxL, midY); ctx.lineTo(cxL + 10 * dpr, midY); ctx.stroke();
+      ctx.setLineDash([]);
+      cxL += 14 * dpr;
+      ctx.fillText(txt2, cxL, midY + 0.5 * dpr);
     }
     ctx.restore();
   }
@@ -879,7 +924,7 @@ window.LaPriCore = (function () {
     let html = `<line x1="${padL}" y1="13" x2="${W - padR}" y2="13" stroke="#D1D1D6" stroke-width="2" stroke-linecap="round"/>`;
     zObs.forEach(z => {
       const x = xOf(z).toFixed(1);
-      html += `<line x1="${x}" y1="6.5" x2="${x}" y2="19.5" stroke="#636366" stroke-width="1.8" stroke-linecap="round"/>`;
+      html += `<line x1="${x}" y1="5.5" x2="${x}" y2="20.5" stroke="#E08600" stroke-width="2.1" stroke-linecap="round"/>`;
     });
     unobs.forEach(zq => {
       if (zq === curZ) return;
@@ -901,10 +946,14 @@ window.LaPriCore = (function () {
       const regPart = regimeLabel ? `${regimeLabel} · ` : "";
       capEl.textContent = "";
       const s1 = document.createTextNode(`${regPart}`);
+      const oTag = document.createElement("span");
+      oTag.style.cssText = "color:#C96A00;font-weight:650;";
+      oTag.textContent = `橙线=输入层(${zObs.length}层)`;
+      const sep = document.createTextNode(" · ");
       const b = document.createElement("strong");
-      b.textContent = `严格非输入切面 z* = ${curZ}`;
+      b.textContent = `蓝菱形=非输入切面 z* = ${curZ}`;
       const s2 = document.createTextNode(`（距最近输入层 z = ${nearest.toFixed(1)} 相距 ${minDz.toFixed(1)} 层${umPart}）`);
-      capEl.append(s1, b, s2);
+      capEl.append(s1, oTag, sep, b, s2);
     }
   }
 
@@ -1134,16 +1183,70 @@ window.LaPriCore = (function () {
       ctx.moveTo(corners[a][0], corners[a][1]); ctx.lineTo(corners[b][0], corners[b][1]); ctx.stroke();
     });
 
+    // Draw observed input-plane rings & Z-axis dots (z_obs) in Amber-Orange so input locations are explicit in 3D!
+    const zObs3d = (opts.showZObs === false) ? [] : getObservedZs(D, opts.zObs);
+    for (const zo of zObs3d) {
+      const zN = ((zo / Math.max(1, D - 1)) * 2 - 1) * hz;
+      const oRing = [[-1, -1, zN], [1, -1, zN], [1, 1, zN], [-1, 1, zN]].map(c => proj(c[0], c[1], c[2]));
+      ctx.strokeStyle = isHE ? "rgba(217, 119, 6, 0.42)" : "rgba(255, 159, 10, 0.38)";
+      ctx.lineWidth = 0.95 * dpr;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(oRing[0][0], oRing[0][1]);
+      for (let i = 1; i <= 4; i++) ctx.lineTo(oRing[i % 4][0], oRing[i % 4][1]);
+      ctx.stroke();
+      // Crisp glowing dot on the orange Z-axis edge
+      ctx.fillStyle = isHE ? "#D97706" : "#FF9F0A";
+      ctx.beginPath();
+      ctx.arc(oRing[0][0], oRing[0][1], 3.1 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isHE ? "#FFFFFF" : "#08090C";
+      ctx.lineWidth = 0.9 * dpr;
+      ctx.stroke();
+    }
+
     if (sliceHighlightZ >= 0 && sliceHighlightZ < D) {
       const zNorm = ((sliceHighlightZ / Math.max(1, D - 1)) * 2 - 1) * hz;
       const ring = [[-1, -1, zNorm], [1, -1, zNorm], [1, 1, zNorm], [-1, 1, zNorm]].map(c => proj(c[0], c[1], c[2]));
-      ctx.strokeStyle = "#2997FF";
-      ctx.lineWidth = 1.35 * dpr;
+      ctx.strokeStyle = isHE ? "#0071E3" : "#2997FF";
+      ctx.lineWidth = 1.55 * dpr;
       ctx.setLineDash([4 * dpr, 3 * dpr]);
       ctx.beginPath();
       ctx.moveTo(ring[0][0], ring[0][1]);
       for (let i = 1; i <= 4; i++) ctx.lineTo(ring[i % 4][0], ring[i % 4][1]);
       ctx.stroke();
+    }
+
+    // Compact 3D Legend Pill (bottom-left) so orange input planes vs blue non-input z* are crystal clear
+    if (zObs3d.length && !opts.hideLegend && cw >= 240 * dpr) {
+      ctx.setLineDash([]);
+      const compact = cw < 360 * dpr;
+      const fs = (compact ? 9.5 : 10.5) * dpr;
+      ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+      const t1 = compact ? `输入层(${zObs3d.length})` : `输入层 z_obs (${zObs3d.length}层)`;
+      const t2 = compact ? "非输入 z*" : "当前非输入 z*";
+      const w1 = ctx.measureText(t1).width, w2 = ctx.measureText(t2).width;
+      const padH = 8 * dpr, boxH = 20 * dpr;
+      const boxW = padH + 12 * dpr + w1 + 10 * dpr + 14 * dpr + w2 + padH;
+      const lx = 10 * dpr, ly = ch - boxH - 10 * dpr;
+      ctx.fillStyle = "rgba(12, 13, 18, 0.74)";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(lx, ly, boxW, boxH, 10 * dpr);
+      else ctx.rect(lx, ly, boxW, boxH);
+      ctx.fill();
+      let cxL = lx + padH;
+      const midY = ly + boxH * 0.5;
+      ctx.fillStyle = "#FF9F0A";
+      ctx.beginPath(); ctx.arc(cxL + 3.5 * dpr, midY, 3.2 * dpr, 0, Math.PI * 2); ctx.fill();
+      cxL += 11 * dpr;
+      ctx.fillStyle = "#F5F5F7"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(t1, cxL, midY + 0.5 * dpr);
+      cxL += w1 + 10 * dpr;
+      ctx.strokeStyle = "#2997FF"; ctx.lineWidth = 1.8 * dpr; ctx.setLineDash([3 * dpr, 2 * dpr]);
+      ctx.beginPath(); ctx.moveTo(cxL, midY); ctx.lineTo(cxL + 10 * dpr, midY); ctx.stroke();
+      ctx.setLineDash([]);
+      cxL += 14 * dpr;
+      ctx.fillText(t2, cxL, midY + 0.5 * dpr);
     }
     ctx.restore();
   }
