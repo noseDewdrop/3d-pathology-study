@@ -184,13 +184,13 @@ window.LaPriCore = (function () {
 
   function getUnobservedZs(D, provided) {
     if (Array.isArray(provided) && provided.length > 0) return provided;
-    const raw = [4, 12, 20, 28, 36, 43].map(z => Math.max(0, Math.min(D - 1, Math.round((z / 48) * D))));
+    const raw = [8, 16, 24, 32, 40].map(z => Math.max(0, Math.min(D - 1, Math.round((z / 48) * D))));
     return [...new Set(raw)];
   }
 
   function getObservedZs(D, provided) {
     if (Array.isArray(provided) && provided.length > 0) return provided;
-    return [0, 9.4, 18.8, 28.2, 37.6, 47.0].map(z => Math.max(0, Math.min(D - 1, (z / 47) * (D - 1))));
+    return [4, 12, 20, 28, 36, 44].map(z => Math.max(0, Math.min(D - 1, Math.round((z / 48) * D))));
   }
 
   function hashStr(s) {
@@ -215,10 +215,37 @@ window.LaPriCore = (function () {
     return a;
   }
 
-  // ==================== Volume Streaming Cache (Server + Two-Stage Progressive Static) ====================
+  // ==================== Volume Streaming Cache (Server + Two-Stage Progressive Static + Live Progress) ====================
   const volCache = new Map();
+  const staticFastInflight = new Map();
   const staticFullInflight = new Map();
   let _staticBase = "./data";
+
+  async function fetchBytesWithProgress(url, onProgress) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
+    const total = Number(resp.headers.get("Content-Length") || 0);
+    if (!resp.body || !resp.body.getReader) {
+      const buf = await resp.arrayBuffer();
+      if (onProgress) onProgress(buf.byteLength, buf.byteLength, 1);
+      return { buf, headers: resp.headers };
+    }
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      if (onProgress) onProgress(loaded, total || loaded, total > 0 ? Math.min(1, loaded / total) : 0.5);
+    }
+    const out = new Uint8Array(loaded);
+    let pos = 0;
+    for (const c of chunks) { out.set(c, pos); pos += c.byteLength; }
+    if (onProgress) onProgress(loaded, total || loaded, 1);
+    return { buf: out.buffer, headers: resp.headers };
+  }
 
   async function gunzipIfNeeded(arrayBuf) {
     const u8 = new Uint8Array(arrayBuf);
@@ -260,31 +287,45 @@ window.LaPriCore = (function () {
       vol.proxy3d = { data: u8.subarray(off, off + pLen), D, S: S3d };
       off += pLen;
     }
-    if (hdr.kind === "full") vol.fullReady = true;
+    if (hdr.kind === "full") { vol.fullReady = true; vol.fullProgress = 1; }
     return vol;
   }
 
-  async function fetchStaticVolume(volToken, fastOnly = false) {
+  async function fetchStaticVolume(volToken, fastOnly = false, onProgress = null) {
     const key = `static:${volToken}`;
     let vol = volCache.get(key);
     if (!vol) {
-      const resp = await fetch(`${_staticBase}/${encodeURIComponent(volToken)}.fast.bin`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading fast bundle ${volToken}`);
-      const raw = await gunzipIfNeeded(await resp.arrayBuffer());
-      vol = {
-        isProgressive: true,
-        volToken,
-        fastOnly: !!fastOnly,
-        fullReady: !!fastOnly,
-        C: 3, D: 48, H: 256, W: 256,
-        xyMap: new Map(),
-        xzMap: new Map(),
-        yzMap: new Map(),
-        proxy3d: null,
-        _upgradeListeners: [],
-      };
-      parseLPF1IntoVol(raw, vol);
-      volCache.set(key, vol);
+      if (staticFastInflight.has(volToken)) {
+        vol = await staticFastInflight.get(volToken);
+      } else {
+        const p = (async () => {
+          const { buf } = await fetchBytesWithProgress(`${_staticBase}/${encodeURIComponent(volToken)}.fast.bin`, onProgress);
+          const raw = await gunzipIfNeeded(buf);
+          const v = {
+            isProgressive: true,
+            volToken,
+            fastOnly: !!fastOnly,
+            fullReady: !!fastOnly,
+            fullProgress: fastOnly ? 1 : 0,
+            fullLoaded: 0,
+            fullTotal: 0,
+            C: 3, D: 48, H: 256, W: 256,
+            xyMap: new Map(),
+            xzMap: new Map(),
+            yzMap: new Map(),
+            proxy3d: null,
+            _upgradeListeners: [],
+            _progressListeners: [],
+          };
+          parseLPF1IntoVol(raw, v);
+          volCache.set(key, v);
+          return v;
+        })();
+        staticFastInflight.set(volToken, p);
+        try { vol = await p; } finally { staticFastInflight.delete(volToken); }
+      }
+    } else if (onProgress) {
+      onProgress(1, 1, 1);
     }
     if (!fastOnly && !vol.fullReady) {
       ensureFullVolume(vol).catch(() => {});
@@ -298,11 +339,14 @@ window.LaPriCore = (function () {
     if (staticFullInflight.has(tok)) return staticFullInflight.get(tok);
     const p = (async () => {
       try {
-        const resp = await fetch(`${_staticBase}/${encodeURIComponent(tok)}.full.bin`);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status} loading full bundle ${tok}`);
-        const raw = await gunzipIfNeeded(await resp.arrayBuffer());
+        const { buf } = await fetchBytesWithProgress(`${_staticBase}/${encodeURIComponent(tok)}.full.bin`, (ld, tot, frac) => {
+          vol.fullLoaded = ld; vol.fullTotal = tot; vol.fullProgress = frac;
+          vol._progressListeners.forEach(fn => { try { fn(vol, ld, tot, frac); } catch (_) {} });
+        });
+        const raw = await gunzipIfNeeded(buf);
         parseLPF1IntoVol(raw, vol);
         const cbs = vol._upgradeListeners.splice(0);
+        vol._progressListeners.length = 0;
         cbs.forEach(fn => { try { fn(vol); } catch (_) {} });
         return vol;
       } finally {
@@ -313,9 +357,10 @@ window.LaPriCore = (function () {
     return p;
   }
 
-  function onVolumeUpgraded(vol, cb) {
+  function onVolumeUpgraded(vol, cb, progCb = null) {
     if (!vol || !vol.isProgressive || vol.fullReady || vol.fastOnly) return;
-    if (!vol._upgradeListeners.includes(cb)) vol._upgradeListeners.push(cb);
+    if (cb && !vol._upgradeListeners.includes(cb)) vol._upgradeListeners.push(cb);
+    if (progCb && !vol._progressListeners.includes(progCb)) vol._progressListeners.push(progCb);
     ensureFullVolume(vol).catch(() => {});
   }
 
@@ -429,14 +474,13 @@ window.LaPriCore = (function () {
     };
   }
 
-  async function fetchVolumeFromServer(volToken) {
-    if (volCache.has(volToken)) return volCache.get(volToken);
-    const resp = await fetch(`${API_BASE}/api/volume/${encodeURIComponent(volToken)}`);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status} loading volume ${volToken}`);
-    const shapeHdr = (resp.headers.get("X-Volume-Shape") || "3,48,256,256").split(",").map(Number);
+  async function fetchVolumeFromServer(volToken, onProgress = null) {
+    if (volCache.has(volToken)) { if (onProgress) onProgress(1, 1, 1); return volCache.get(volToken); }
+    const { buf: ab, headers } = await fetchBytesWithProgress(`${API_BASE}/api/volume/${encodeURIComponent(volToken)}`, onProgress);
+    const shapeHdr = (headers.get("X-Volume-Shape") || "3,48,256,256").split(",").map(Number);
     const [C, D, H, W] = shapeHdr;
     const expectedLen = C * D * H * W;
-    let buf = new Uint8Array(await resp.arrayBuffer());
+    let buf = new Uint8Array(ab);
     if (buf.length !== expectedLen && buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b && typeof DecompressionStream !== "undefined") {
       const ds = new DecompressionStream("gzip");
       const decomp = new Response(new Blob([buf]).stream().pipeThrough(ds));
@@ -529,13 +573,14 @@ window.LaPriCore = (function () {
     return vol;
   }
 
-  async function resolveVolume(spec, modeOrOnline) {
+  async function resolveVolume(spec, modeOrOnline, onProgress = null) {
     if (modeOrOnline === "static" && spec.vol_token) {
-      return fetchStaticVolume(spec.vol_token, !!spec.fast_only);
+      return fetchStaticVolume(spec.vol_token, !!spec.fast_only, onProgress);
     }
     if ((modeOrOnline === true || modeOrOnline === "server") && spec.vol_token) {
-      return fetchVolumeFromServer(spec.vol_token);
+      return fetchVolumeFromServer(spec.vol_token, onProgress);
     }
+    if (onProgress) onProgress(1, 1, 1);
     return synthesizeDemoVolume(spec.seed || spec.item_id || "demo", spec.cohort || "cycif", spec.arm || "gt", 48, 256);
   }
 
@@ -698,6 +743,35 @@ window.LaPriCore = (function () {
     ctx.restore();
   }
 
+  function drawCanvasLoadingProgress(canvas, dpr, isLight, title, volObj) {
+    const ctx = canvas.getContext("2d");
+    const cw = canvas.width, ch = canvas.height;
+    ctx.fillStyle = isLight ? "#F8F8FA" : "#08090C";
+    ctx.fillRect(0, 0, cw, ch);
+    const pct = Math.max(4, Math.min(100, Math.round((volObj && volObj.fullProgress || 0) * 100)));
+    const bw = Math.min(cw * 0.62, 220 * dpr), bh = 6 * dpr;
+    const bx = (cw - bw) * 0.5, by = ch * 0.5 + 8 * dpr;
+    ctx.fillStyle = isLight ? "#1D1D1F" : "#F5F5F7";
+    ctx.font = `600 ${12.5 * dpr}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillText(title, cw * 0.5, by - 10 * dpr);
+    ctx.fillStyle = isLight ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.16)";
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 3 * dpr); else ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    ctx.fillStyle = "#0071E3";
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw * (pct / 100), bh, 3 * dpr); else ctx.rect(bx, by, bw * (pct / 100), bh);
+    ctx.fill();
+    const kbTxt = (volObj && volObj.fullTotal > 0)
+      ? `${pct}% · ${(volObj.fullLoaded / 1024 / 1024).toFixed(2)} / ${(volObj.fullTotal / 1024 / 1024).toFixed(2)} MB`
+      : `${pct}%`;
+    ctx.fillStyle = isLight ? "#6E6E73" : "#A1A1A6";
+    ctx.font = `500 ${11 * dpr}px "SF Mono", ui-monospace, Menlo, monospace`;
+    ctx.textBaseline = "top";
+    ctx.fillText(kbTxt, cw * 0.5, by + 10 * dpr);
+  }
+
   function drawXY(canvas, volObj, z, cx, cy, cohort, mode, zoom2x, showCrosshair, pixelSizeUm, opts = {}) {
     const dpr = ensureCanvasDPR(canvas, opts.cssW, opts.cssH);
     const { D, H, W } = volObj;
@@ -715,31 +789,13 @@ window.LaPriCore = (function () {
         }
         sc.ctx.putImageData(sc.img, 0, 0);
         srcCanvas = sc.c;
-      } else if (volObj.proxy3d) {
-        const { data: pdata, S } = volObj.proxy3d, pHW = S * S, pV = D * pHW, zB = zi * pHW;
-        const sc = getScratch("xy_p", S, S), dst = sc.img.data;
-        for (let i = 0; i < pHW; i++) {
-          const [r, g, b] = mapPixelRGB(pdata[zB + i], pdata[pV + zB + i], pdata[2 * pV + zB + i], cohort, mode, gray);
-          const p = i * 4; dst[p] = r; dst[p + 1] = g; dst[p + 2] = b; dst[p + 3] = 255;
-        }
-        sc.ctx.putImageData(sc.img, 0, 0);
-        srcCanvas = sc.c; srcW = S; srcH = S;
       } else {
-        // Nearest cached lossless slice while full bundle finishes streaming
-        let bestZ = null, bestD = Infinity;
-        for (const kz of volObj.xyMap.keys()) {
-          const d = Math.abs(kz - zi);
-          if (d < bestD) { bestD = d; bestZ = kz; }
-        }
-        const slc = volObj.xyMap.get(bestZ);
-        const HW = H * W, sc = getScratch("xy", W, H), dst = sc.img.data;
-        for (let i = 0; i < HW; i++) {
-          const [r, g, b] = mapPixelRGB(slc[i], slc[HW + i], slc[2 * HW + i], cohort, mode, gray);
-          const p = i * 4; dst[p] = r; dst[p + 1] = g; dst[p + 2] = b; dst[p + 3] = 255;
-        }
-        sc.ctx.putImageData(sc.img, 0, 0);
-        srcCanvas = sc.c;
-        if (opts.onUpgrade) onVolumeUpgraded(volObj, opts.onUpgrade);
+        // STRICT INTEGRITY: NEVER fall back to blurry 84x84 proxy or a wrong Z slice!
+        // Show crisp live progress bar until native 256x256 lossless slice finishes downloading.
+        drawCanvasLoadingProgress(canvas, dpr, mode === "he", `正在加载原生高清非输入层 z* = ${zi}…`, volObj);
+        const cb = opts.onUpgrade || null;
+        onVolumeUpgraded(volObj, cb, () => drawCanvasLoadingProgress(canvas, dpr, mode === "he", `正在加载原生高清非输入层 z* = ${zi}…`, volObj));
+        return;
       }
     } else {
       const { data } = volObj, HW = H * W, V = D * HW;
@@ -1003,16 +1059,9 @@ window.LaPriCore = (function () {
     const dpr = ensureCanvasDPR(canvas, opts.cssW, opts.cssH);
     const isHE = (mode === "he");
     if (volObj.isProgressive && !volObj.proxy3d) {
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = isHE ? "#F8F8FA" : "#08090C";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = isHE ? "#6E6E73" : "#A1A1A6";
-      ctx.font = `600 ${13 * dpr}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("正在补全高清 3D 体块，请稍候…", canvas.width / 2, canvas.height / 2);
-      if (opts.onUpgrade) onVolumeUpgraded(volObj, opts.onUpgrade);
-      else ensureFullVolume(volObj).catch(() => {});
+      drawCanvasLoadingProgress(canvas, dpr, isHE, "正在加载高清 3D 体渲染数据…", volObj);
+      const cb = opts.onUpgrade || null;
+      onVolumeUpgraded(volObj, cb, () => drawCanvasLoadingProgress(canvas, dpr, isHE, "正在加载高清 3D 体渲染数据…", volObj));
       return;
     }
     const proxy = ensureProxy3D(volObj);

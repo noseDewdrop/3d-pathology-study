@@ -151,10 +151,14 @@
   /* Apple Microscopy Viewer Panel (matches LaPri_Comparison_Showcase.html!) */
   .viewer-panel { position: relative; }
   .loader {
-    position: absolute; inset: 0; background: rgba(255, 255, 255, 0.84); backdrop-filter: blur(8px);
+    position: absolute; inset: 0; background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(10px);
     display: none; place-items: center; z-index: 30; font-size: 13.5px; font-weight: 600; color: var(--ink); text-align: center; padding: 20px;
   }
   .loader.show { display: grid; }
+  .ld-box { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(280px, 86%); }
+  .ld-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(0,0,0,0.09); overflow: hidden; }
+  .ld-bar { height: 100%; width: 8%; border-radius: 999px; background: var(--accent); transition: width .12s linear; }
+  .ld-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-muted); font-weight: 500; }
   .panel-header {
     padding: 14px 20px; border-bottom: 1px solid var(--hairline); background: var(--surface);
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -528,7 +532,7 @@
         </div>
       </div>
       <div class="cal-grid">
-        <div class="loader" id="calLoader">正在从服务器加载高清校准样本…</div>
+        <div class="loader" id="calLoader"><div class="ld-box"><div id="calLdTxt">正在加载高清校准样本…</div><div class="ld-track"><div class="ld-bar" id="calLdBar"></div></div><div class="ld-meta" id="calLdMeta">0%</div></div></div>
         <article class="cal-card">
           <div class="cal-head lo"><span>1 · 不可诊断</span><span>Non-diagnostic</span></div>
           <div class="cal-stage" data-cal-lb="0"><canvas id="calLoXY"></canvas></div>
@@ -564,7 +568,7 @@
     <div class="split-p1">
       <!-- Left: Apple Showcase Microscopy Viewer -->
       <div class="panel viewer-panel">
-        <div class="loader" id="ld1">正在流式加载高清三维组织体块…</div>
+        <div class="loader" id="ld1"><div class="ld-box"><div id="ld1Txt">正在加载高清三维组织体块…</div><div class="ld-track"><div class="ld-bar" id="ld1Bar"></div></div><div class="ld-meta" id="ld1Meta">0%</div></div></div>
         <div class="panel-header">
           <div>
             <div class="cohort-h" id="p1Cohort">—</div>
@@ -707,7 +711,7 @@
 <section class="page" id="pgP2">
   <div class="wrap-work">
     <div class="panel viewer-panel">
-      <div class="loader" id="ld2">正在同步加载三组高清三维体块（真值 + 方案 A + 方案 B）…</div>
+      <div class="loader" id="ld2"><div class="ld-box"><div id="ld2Txt">正在同步加载三组高清三维体块（真值 + A + B）…</div><div class="ld-track"><div class="ld-bar" id="ld2Bar"></div></div><div class="ld-meta" id="ld2Meta">0%</div></div></div>
       <div class="panel-header">
         <div>
           <div class="cohort-h" id="p2Cohort">—</div>
@@ -842,8 +846,8 @@
   </div>
 </div>
 
-<script src="site_config.js?v=20261225b"></script>
-<script src="viewer_core.js?v=20261225b"></script>
+<script src="site_config.js?v=20261225v2"></script>
+<script src="viewer_core.js?v=20261225v2"></script>
 <script>
 (function () {
   const C = window.LaPriCore;
@@ -856,9 +860,9 @@
     // Calibration state
     calVols: null, calScale: "tissue",
     // Part 1 state
-    i1: 0, v1: null, z1: 23, cx1: 128, cy1: 128, view1: "tissue", ch1: "he", gray1: false, roi1: true, ortho1: "xz", yaw1: 32, pitch1: 34, t1: 0, r1: {},
+    i1: 0, reqId1: 0, v1: null, z1: 24, cx1: 128, cy1: 128, view1: "tissue", ch1: "he", gray1: false, roi1: true, ortho1: "xz", yaw1: 32, pitch1: 34, t1: 0, r1: {},
     // Part 2 state
-    i2: 0, v2: null, z2: 23, cx2: 128, cy2: 128, lay2: "grid", scale2: "tissue", ch2: "he", gray2: false, yaw2: 32, pitch2: 34, pair2: "a:b", pct2: 0.5, t2: 0, r2: {},
+    i2: 0, reqId2: 0, v2: null, z2: 24, cx2: 128, cy2: 128, lay2: "grid", scale2: "tissue", ch2: "he", gray2: false, yaw2: 32, pitch2: 34, pair2: "a:b", pct2: 0.5, t2: 0, r2: {},
     pendingResume: null,
   };
 
@@ -995,23 +999,39 @@
     grayBtn.classList.toggle("active", !!grayState);
   }
 
+  function setLoaderProg(prefix, frac, loadedBytes = 0, totalBytes = 0) {
+    const pct = Math.max(4, Math.min(100, Math.round((frac || 0) * 100)));
+    const bar = $(`${prefix}Bar`), meta = $(`${prefix}Meta`);
+    if (bar) bar.style.width = `${pct}%`;
+    if (meta) {
+      meta.textContent = totalBytes > 1024
+        ? `${pct}% · ${(loadedBytes / 1024).toFixed(0)} / ${(totalBytes / 1024).toFixed(0)} KB`
+        : `${pct}%`;
+    }
+  }
+
   // ==================== Calibration (Real Server or Fallback) ====================
   async function loadCalibration(calSpec) {
     const ld = $("calLoader");
     ld.classList.add("show");
+    setLoaderProg("calLd", 0.05);
     try {
       const specs = calSpec
         ? [
-            { vol_token: calSpec.low.vol_token, cohort: calSpec.low.cohort || "tripath", target_z: calSpec.low.target_z || 23, fast_only: true, arm: "calib_low", seed: "cal" },
-            { vol_token: calSpec.mid.vol_token, cohort: calSpec.mid.cohort || "tripath", target_z: calSpec.mid.target_z || 23, fast_only: true, arm: "calib_mid", seed: "cal" },
-            { vol_token: calSpec.high.vol_token, cohort: calSpec.high.cohort || "tripath", target_z: calSpec.high.target_z || 23, fast_only: true, arm: "gt", seed: "cal" },
+            { vol_token: calSpec.low.vol_token, cohort: calSpec.low.cohort || "tripath", target_z: calSpec.low.target_z != null ? calSpec.low.target_z : 16, fast_only: true, arm: "calib_low", seed: "cal" },
+            { vol_token: calSpec.mid.vol_token, cohort: calSpec.mid.cohort || "tripath", target_z: calSpec.mid.target_z != null ? calSpec.mid.target_z : 16, fast_only: true, arm: "calib_mid", seed: "cal" },
+            { vol_token: calSpec.high.vol_token, cohort: calSpec.high.cohort || "tripath", target_z: calSpec.high.target_z != null ? calSpec.high.target_z : 16, fast_only: true, arm: "gt", seed: "cal" },
           ]
         : [
-            { cohort: "tripath", target_z: 23, arm: "calib_low", seed: "cal_t" },
-            { cohort: "tripath", target_z: 23, arm: "calib_mid", seed: "cal_t" },
-            { cohort: "tripath", target_z: 23, arm: "gt", seed: "cal_t" },
+            { cohort: "tripath", target_z: 16, arm: "calib_low", seed: "cal_t" },
+            { cohort: "tripath", target_z: 16, arm: "calib_mid", seed: "cal_t" },
+            { cohort: "tripath", target_z: 16, arm: "gt", seed: "cal_t" },
           ];
-      const vols = await Promise.all(specs.map(s => C.resolveVolume(s, st.mode)));
+      const prog = [0, 0, 0], ldB = [0, 0, 0], totB = [0, 0, 0];
+      const vols = await Promise.all(specs.map((s, idx) => C.resolveVolume(s, st.mode, (l, t, f) => {
+        prog[idx] = f; ldB[idx] = l; totB[idx] = t;
+        setLoaderProg("calLd", (prog[0] + prog[1] + prog[2]) / 3, ldB[0] + ldB[1] + ldB[2], totB[0] + totB[1] + totB[2]);
+      })));
       st.calVols = { vols, cohort: specs[0].cohort, z: specs[0].target_z };
       drawCalibration();
     } catch (e) {
@@ -1028,7 +1048,7 @@
     const mode = (C.COHORT_META[cohort] || C.COHORT_META.tripath).defaultMode;
     const idsXY = ["calLoXY", "calMdXY", "calHiXY"];
     const idsXZ = ["calLoXZ", "calMdXZ", "calHiXZ"];
-    const calZObs = [[0, 23.5, 47.0], [0, 9.4, 18.8, 28.2, 37.6, 47.0], [0, 9.4, 18.8, 28.2, 37.6, 47.0]];
+    const calZObs = [[8, 24, 40], [4, 12, 20, 28, 36, 44], [4, 12, 20, 28, 36, 44]];
     vols.forEach((v, i) => {
       C.drawXY($(idsXY[i]), v, z, v.W >> 1, v.H >> 1, cohort, mode, zoom, false, 0.50, { compactBar: true });
       C.drawOrtho($(idsXZ[i]), v, "xz", v.H >> 1, z, v.W >> 1, cohort, mode, zoom, { cssH: 74, showVertLine: false, zObs: calZObs[i], hideLegend: true });
@@ -1187,9 +1207,12 @@
     };
     renderChannelPills($("p1ChPills"), $("p1GrayToggle"), it.cohort, st.ch1, st.gray1, pickCh1);
 
+    const myReq = ++st.reqId1;
     $("ld1").classList.add("show");
+    setLoaderProg("ld1", 0.06);
     try {
-      const v = await C.resolveVolume(it, st.mode);
+      const v = await C.resolveVolume(it, st.mode, (l, t, f) => { if (myReq === st.reqId1) setLoaderProg("ld1", f, l, t); });
+      if (myReq !== st.reqId1) return;
       st.v1 = v;
       st.cx1 = v.W >> 1; st.cy1 = v.H >> 1;
       const unobs = C.getUnobservedZs(v.D, it.unobserved_zs);
@@ -1210,7 +1233,7 @@
         else if (st.mode === "server") C.fetchVolumeFromServer(nxtTok).catch(() => {});
       }
     } finally {
-      $("ld1").classList.remove("show");
+      if (myReq === st.reqId1) $("ld1").classList.remove("show");
     }
     updateProgress();
   }
@@ -1256,9 +1279,9 @@
       `${it.item_id} · ${meta.name}`,
       `严格非输入切面 z* = ${st.z1} · GT-Locked LUT（左：组织级全貌 ｜ 中：2× 多细胞局部放大 ｜ 右：3D 立体渲染）`,
       [
-        { title: "组织级大视野 (Tissue FOV)", draw: c => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, false, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1 }) },
-        { title: "2× 多细胞局部放大 (Detail)", draw: c => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, true, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1 }) },
-        { title: "3D 立体体渲染 (Volumetric)", draw: c => C.drawVolume3D(c, v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { cssW: 360, cssH: 360, graySingle: st.gray1, highRes: true, zObs: it.z_obs }) },
+        { title: "组织级大视野 (Tissue FOV)", draw: c => { const fn = () => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, false, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1, onUpgrade: fn }); fn(); } },
+        { title: "2× 多细胞局部放大 (Detail)", draw: c => { const fn = () => C.drawXY(c, v, st.z1, st.cx1, st.cy1, it.cohort, st.ch1, true, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray1, onUpgrade: fn }); fn(); } },
+        { title: "3D 立体体渲染 (Volumetric)", draw: c => { const fn = () => C.drawVolume3D(c, v, st.yaw1, st.pitch1, it.cohort, st.ch1, st.z1, { cssW: 360, cssH: 360, graySingle: st.gray1, highRes: true, zObs: it.z_obs, onUpgrade: fn }); fn(); } },
       ]
     );
   }
@@ -1295,9 +1318,8 @@
     if (!st.v1) return;
     const it = st.pack.part1[st.i1];
     const p = C.canvasToVolumeOrtho($("c1Ortho"), st.v1, e.clientX, e.clientY, st.ortho1, st.ortho1 === "xz" ? st.cx1 : st.cy1, st.view1 === "cell");
-    st.z1 = snapNonInputZ(p.z, st.v1.D, it.unobserved_zs);
-    if (st.view1 !== "cell") { if (st.ortho1 === "xz") st.cx1 = p.u; else st.cy1 = p.u; }
-    renderP1Frame();
+    const nextZ = snapNonInputZ(p.z, st.v1.D, it.unobserved_zs);
+    if (nextZ !== st.z1) { st.z1 = nextZ; renderP1Frame(); }
   };
   $("c1Ortho").addEventListener("pointerdown", e => { dragO1 = true; try { $("c1Ortho").setPointerCapture(e.pointerId); } catch (_) {} scrubO1(e); });
   $("c1Ortho").addEventListener("pointermove", e => { if (dragO1) scrubO1(e); });
@@ -1411,13 +1433,22 @@
     };
     renderChannelPills($("p2ChPills"), $("p2GrayToggle"), it.cohort, st.ch2, st.gray2, pickCh2);
 
+    const myReq2 = ++st.reqId2;
     $("ld2").classList.add("show");
+    setLoaderProg("ld2", 0.05);
     try {
+      const p2 = [0, 0, 0], l2 = [0, 0, 0], t2 = [0, 0, 0];
+      const upd2 = idxV => (l, t, f) => {
+        if (myReq2 !== st.reqId2) return;
+        p2[idxV] = f; l2[idxV] = l; t2[idxV] = t;
+        setLoaderProg("ld2", (p2[0] + p2[1] + p2[2]) / 3, l2[0] + l2[1] + l2[2], t2[0] + t2[1] + t2[2]);
+      };
       const [ref, a, b] = await Promise.all([
-        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "gt", seed: it.item_id }, it.ref), st.mode),
-        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "lapri", seed: it.item_id }, it.left), st.mode),
-        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "arssr", seed: it.item_id }, it.right), st.mode),
+        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "gt", seed: it.item_id }, it.ref), st.mode, upd2(0)),
+        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "lapri", seed: it.item_id }, it.left), st.mode, upd2(1)),
+        C.resolveVolume(Object.assign({ cohort: it.cohort, arm: "arssr", seed: it.item_id }, it.right), st.mode, upd2(2)),
       ]);
+      if (myReq2 !== st.reqId2) return;
       st.v2 = { ref, a, b };
       st.cx2 = ref.W >> 1; st.cy2 = ref.H >> 1;
       const unobs = C.getUnobservedZs(ref.D, it.unobserved_zs);
@@ -1441,7 +1472,7 @@
         });
       }
     } finally {
-      $("ld2").classList.remove("show");
+      if (myReq2 === st.reqId2) $("ld2").classList.remove("show");
     }
     updateProgress();
   }
@@ -1493,9 +1524,9 @@
       `${it.item_id} · ${meta.name} · ${isZoom ? "2× 多细胞放大" : "组织级大视野"}`,
       `严格非输入切面 z* = ${st.z2} · 共享 GT 显示窗宽`,
       [
-        { title: "真值参照 · Reference 3D GT", draw: c => C.drawXY(c, ref, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2 }) },
-        { title: "匿名方案 A · Option A", draw: c => C.drawXY(c, a, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2 }) },
-        { title: "匿名方案 B · Option B", draw: c => C.drawXY(c, b, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2 }) },
+        { title: "真值参照 · Reference 3D GT", draw: c => { const fn = () => C.drawXY(c, ref, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2, onUpgrade: fn }); fn(); } },
+        { title: "匿名方案 A · Option A", draw: c => { const fn = () => C.drawXY(c, a, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2, onUpgrade: fn }); fn(); } },
+        { title: "匿名方案 B · Option B", draw: c => { const fn = () => C.drawXY(c, b, st.z2, st.cx2, st.cy2, it.cohort, st.ch2, isZoom, false, it.pixel_size_um, { cssW: 360, cssH: 360, graySingle: st.gray2, onUpgrade: fn }); fn(); } },
       ]
     );
   }
